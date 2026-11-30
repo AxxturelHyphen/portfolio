@@ -40,7 +40,7 @@ export function refreshOf(sorted: Float32Array): number {
   return clamp(sorted[Math.floor(sorted.length * 0.25)] ?? 16.7, 6.9, 20);
 }
 
-/** Tier from probe frame deltas (ms); null below PROBE.minFrames (under 15 fps over 2 s: the caller fails). Sorts in place. */
+/** Tier from probe frame deltas (ms); null below PROBE.minFrames (under 15 fps over 2 s). Sorts in place. 'fail' and null settle at low. */
 export function tierFromDeltas(deltas: Float32Array): { tier: Tier | 'fail'; refreshMs: number } | null {
   if (deltas.length < PROBE.minFrames) return null;
   deltas.sort();
@@ -80,8 +80,8 @@ export function createQualityWith(q: DebugParams, env: QualityEnv): RuntimeQuali
   let probeN = 0;
   let probeMs = 0;
   let probeSkip = 0;
-  let probeDone: ((r: Tier | 'fail') => void) | null = null;
-  let probePromise: Promise<Tier | 'fail'> | null = null;
+  let probeDone: ((r: Tier) => void) | null = null;
+  let probePromise: Promise<Tier> | null = null;
   let lastNow = -1;
 
   let winSum = 0;
@@ -101,18 +101,16 @@ export function createQualityWith(q: DebugParams, env: QualityEnv): RuntimeQuali
     const done = probeDone;
     probeDone = null;
     if (done === null) return;
-    if (r === null) {
-      done('fail');
-      return;
-    }
-    refreshMs = r.refreshMs;
-    if (r.tier !== 'fail' && r.tier !== tier) {
-      tier = lower(tier, r.tier);
+    /** Too slow for any tier: the garden stays, at the low tier, instead of locking the visitor out. */
+    const measured: Tier = r === null || r.tier === 'fail' ? 'low' : r.tier;
+    if (r !== null) refreshMs = r.refreshMs;
+    if (measured !== tier) {
+      tier = lower(tier, measured);
       cfg = TIERS[tier];
       fitDpr();
       notify();
     }
-    done(r.tier === 'fail' ? 'fail' : tier);
+    done(tier);
   }
 
   const quality: RuntimeQuality = {
@@ -129,7 +127,7 @@ export function createQualityWith(q: DebugParams, env: QualityEnv): RuntimeQuali
     get scale() {
       return (dpr / cfg.dprMax) * panelK;
     },
-    probe(): Promise<Tier | 'fail'> {
+    probe(): Promise<Tier> {
       if (q.tier !== undefined) return Promise.resolve(q.tier);
       probePromise ??= new Promise((resolve) => {
         probeN = 0;

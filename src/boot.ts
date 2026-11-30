@@ -83,7 +83,7 @@ function loadGardenAtIdle(): void {
 
 /** No garden after all: back to the Herbario, so the state never rests in 'garden' without a garden. Only a chunk
  * import failure (nothing touched the canvas yet) leaves "Enter the garden" able to retry; any failure once
- * startGarden ran (no WebGL2, renderer or warm-up threw, probe judged it too slow) disables the offer for the visit. */
+ * startGarden ran (no WebGL2, renderer or warm-up threw) disables the offer for the visit. A slow machine keeps the garden at the low tier. */
 function gardenFailed(err: unknown, broken: boolean): void {
   if (err !== null) console.error('garden: failed to start', err);
   if (broken) {
@@ -124,7 +124,6 @@ function startGardenOnce(): void {
         },
         refresh: () => machine.refresh(),
         prepare: (id, gen) => void panel?.prepare(id, gen),
-        fail: () => gardenFailed(null, true),
       }).ready;
     },
     (err: unknown) => gardenFailed(err, false),

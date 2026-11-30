@@ -53,7 +53,7 @@ export interface ModeDecision { mode: Mode; loadGarden: boolean }
 export interface TierConfig { tier: Tier; dprMin: number; dprMax: number; pixelCap: number; halation: boolean; filmScale: 1 | 0.5; maxLayers: number; fireflies: number; atlas: 'hi' | 'lo'; texBudgetMB: number; drawBudget: number }
 export interface Quality {
   readonly tier: Tier; readonly cfg: TierConfig; readonly dpr: number; readonly scale: number;
-  probe(): Promise<Tier | 'fail'>; adapt(c: Clock): void; setPanelScale(k: number): void; onChange(fn: (q: Quality) => void): () => void;
+  probe(): Promise<Tier>; adapt(c: Clock): void; setPanelScale(k: number): void; onChange(fn: (q: Quality) => void): () => void;
 }
 
 // 2.5 Camera and light
