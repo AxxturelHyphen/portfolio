@@ -123,3 +123,24 @@
     transition: color 0.3s, background-color 0.3s, border-color 0.3s;
   }
 }
+
+/* The grab handle over the toy car: invisible, sized to the car by the mover, the drag stays its own (no scroll, no walk). */
+.gr-car {
+  position: absolute;
+  top: -32px;
+  left: -32px;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.gr-car:active {
+  cursor: grabbing;
+}
+
+.gr-car[data-off] {
+  pointer-events: none;
+}
