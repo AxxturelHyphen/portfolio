@@ -87,6 +87,7 @@ function render(strings: Strings, lang: Lang): string {
 <button type="button" class="cr-close" autofocus>${esc(s('panel.close'))}</button>
 </header>
 <p class="cr-intro">${esc(s('credits.intro'))}</p>
+<p class="cr-intro">${esc(s('credits.made'))}</p>
 <section class="cr-part" aria-labelledby="cr-images"><h3 class="cr-part-title" id="cr-images">${esc(s('credits.images'))}</h3>
 <div class="cr-groups">${groups.join('')}</div></section>
 ${own(s, lang)}

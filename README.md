@@ -4,6 +4,9 @@ The portfolio and CV of David Guijarro Ventosa (Guija). A small walled garden at
 three.js and finished like old hand-tinted film. Every project is a flower: walk between the beds, walk up to a
 flower and its field notebook opens with the full case and a short film strip of the work.
 
+Designed and directed by David Guijarro and built by orchestrating Claude coding agents: the direction, the rules,
+the quality bar and what ships are his calls.
+
 There are three ways in, built from the same content:
 
 - **Jardín**, the realtime garden (WebGL2).
