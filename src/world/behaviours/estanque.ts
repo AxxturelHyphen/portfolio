@@ -10,7 +10,8 @@
  * the visitor's camera; from then on the boss draws the bird (the bed hides its own copy). On the garden wall the fan
  * spreads about three body widths and stays under the coping, and the plumes' tint pales from the rim to the centre,
  * so the pencil lines read as feathers rather than one flat colour. Under free roam the bird's upright neck and head
- * (world/peacock.head.ts) is placed with it on every write, at the size, foot and turn of the body drawn then.
+ * (world/peacock.head.ts) is placed with it on every write, at the size, foot and turn of the body drawn then. The
+ * bed's mandala sundial spins while its slot is focused (world/sundial.ts).
  */
 import type { BedBehaviour, Clock, QuadParams, SpriteRect } from '../../types.ts';
 import { PEACOCK, STEP_FPS } from '../../core/motion.ts';
@@ -19,6 +20,7 @@ import type { BedScene3 } from '../layout.ts';
 import { builtIn } from '../mode.ts';
 import { peacockHead } from '../peacock.head.ts';
 import { QUAD_FLAG, packPhase } from '../quadflags.ts';
+import { createSundial } from '../sundial.ts';
 
 const DEG = Math.PI / 180;
 const PLUMES = 24;
@@ -180,8 +182,13 @@ export default function estanque(ctx: StreamBedCtx): BedBehaviour {
   }
 
   placeHead();
+  const sundial = createSundial(ctx);
   return {
+    get busy() {
+      return sundial?.busy === true;
+    },
     update(c: Clock) {
+      sundial?.update(c);
       const s = machine.state;
       const near = s.mode === 'garden' && s.bed === scene.id && s.phase !== 'travel';
       const target = near ? lastPose : 0;
@@ -197,6 +204,7 @@ export default function estanque(ctx: StreamBedCtx): BedBehaviour {
       if (pose !== shown || (boss !== null && boss.run.version !== version)) write();
     },
     dispose() {
+      sundial?.dispose();
       actors.count = 0;
       peacockHead.draw?.(0, 0, 0, 0, 0, tint);
     },

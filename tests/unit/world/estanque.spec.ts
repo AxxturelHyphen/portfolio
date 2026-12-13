@@ -22,7 +22,7 @@ function setup() {
   const ctx = {
     actors: writer,
     machine: { state: { mode: 'garden', bed: 'estanque', phase: 'bed', reduced: false } },
-    scene: { id: 'estanque', layers: [{ items: [
+    scene: { id: 'estanque', slots: [], procedural: [], layers: [{ items: [
       { sprite: 'es/lily', x: 18, y: 0, z: -2, scale: 1, h: 1, reflect },
       { sprite: 'es/peacock', x: 20, y: 0, z: -5.3, scale: 1, h: 2, hinge: -6, reflect, only: 'roam' },
     ] }] },

@@ -1216,14 +1216,15 @@
       "id": "sundial",
       "kind": "prop",
       "ref": "sundial",
+      "only": "roam",
       "x": 18.3,
-      "y": 1.1,
+      "y": 0.9,
       "z": 0.1,
       "scale": 0.8,
       "hinge": -6,
       "hit": [
-        0.9,
-        0.9
+        0.8,
+        1.8
       ],
       "label": "right",
       "alt": {
@@ -1233,6 +1234,14 @@
     }
   ],
   "procedural": [
+    {
+      "type": "sundial",
+      "x": 18.3,
+      "y": 0.4,
+      "z": 0.1,
+      "w": 0.38,
+      "h": 0.38
+    },
     {
       "type": "pond",
       "x": 21,

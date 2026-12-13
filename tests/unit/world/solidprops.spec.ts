@@ -6,6 +6,7 @@ import { signWood } from '../../../src/gl/signwood.ts';
 import type { BedScene3 } from '../../../src/world/layout.ts';
 import { builtIn } from '../../../src/world/mode.ts';
 import { BENCH_SEAT, isSolidProp, lanternRest, solidProps } from '../../../src/world/props.solid.ts';
+import { SUNDIAL } from '../../../src/world/solids.ts';
 import puerta from '../../../content/beds/puerta.json' with { type: 'json' };
 import rosaleda from '../../../content/beds/rosaleda.json' with { type: 'json' };
 import estanque from '../../../content/beds/estanque.json' with { type: 'json' };
@@ -40,7 +41,7 @@ function invertedShare(b: SolidBuilder): number {
   return bad / Math.max(1, all);
 }
 
-test('every lantern, the pot, the bench, the gates, the obelisk and the sign timber are built and face outward', () => {
+test('every lantern, the pot, the bench, the gates, the obelisk, the sundial and the sign timber are built and face outward', () => {
   const props = solidProps(scenes);
   const roamLanterns = Object.values(scenes).flatMap((s) => s.layers.flatMap((l) => l.items)).filter((it) => it.sprite.startsWith('sh/lantern') && builtIn(it, 'roam'));
   expect(props.lanterns.length).toBe(roamLanterns.length);
@@ -48,6 +49,7 @@ test('every lantern, the pot, the bench, the gates, the obelisk and the sign tim
   expect(props.benches.length).toBe(1);
   expect(props.gates.map((g) => g.side).sort()).toEqual([-1, 1]);
   expect(props.trellises.length).toBe(1);
+  expect(props.dials.length).toBe(1);
   const b = propBuilders();
   buildProps(props, b);
   signWood(b.wood, [{ x: 3, z: -1, dir: 1 }, { x: 8, z: -1, dir: -1 }]);
@@ -66,7 +68,7 @@ test('the bench fills its collision box at the cat\'s seat; the tin lantern stan
   expect(spot!.x0).toBeCloseTo(bench.x - bench.block![0], 6);
   expect(spot!.x1).toBeCloseTo(bench.x + bench.block![1], 6);
   const b = propBuilders();
-  buildProps({ lanterns: [], pots: [], benches: [spot!], gates: [], trellises: [] }, b);
+  buildProps({ lanterns: [], pots: [], benches: [spot!], gates: [], trellises: [], dials: [] }, b);
   const box = b.wood.geometry();
   box.computeBoundingBox();
   const bb = box.boundingBox!;
@@ -84,6 +86,24 @@ test('the bench fills its collision box at the cat\'s seat; the tin lantern stan
 });
 
 test('free roam leaves the solid props\' cards out; the plants, the climbing roses and the cat stay cards', () => {
-  for (const s of ['sh/lantern-cage', 'sh/lantern-tin', 'sh/pot-a', 'v/bench', 'pu/leaf-l', 'pu/leaf-r', 'v/trestle']) expect(isSolidProp(s), s).toBe(true);
-  for (const s of ['ro/hero-a', 'ro/climb-multi', 'v/cat', 'v/can', 'sh/board']) expect(isSolidProp(s), s).toBe(false);
+  for (const s of ['sh/lantern-cage', 'sh/lantern-tin', 'sh/pot-a', 'v/bench', 'pu/leaf-l', 'pu/leaf-r', 'v/trestle', 'es/drum-base']) expect(isSolidProp(s), s).toBe(true);
+  for (const s of ['ro/hero-a', 'ro/climb-multi', 'v/cat', 'v/can', 'sh/board', 'es/armillary']) expect(isSolidProp(s), s).toBe(false);
+});
+
+test('the sundial\'s disc sits on its stone\'s face and the stone fills the drum\'s collision box', () => {
+  const items = (estanque as unknown as BedScene3).layers.flatMap((l) => l.items);
+  const drum = items.find((it) => it.sprite === 'es/drum-base' && builtIn(it, 'roam'))!;
+  const disc = (estanque as unknown as BedScene3).procedural.find((p) => p.type === 'sundial')!;
+  expect(disc.x).toBeCloseTo(drum.x, 6);
+  expect(disc.z).toBeCloseTo(drum.z, 6);
+  expect(disc.w / 2).toBeCloseTo(SUNDIAL.disc.r, 6);
+  expect(disc.y).toBeCloseTo(SUNDIAL.disc.y, 6);
+  const [left, right, depth] = drum.block!;
+  for (const [w, d] of [SUNDIAL.plinth, SUNDIAL.pillar, SUNDIAL.cap]) {
+    expect(w! / 2).toBeLessThanOrEqual(Math.min(left, right));
+    expect(d!).toBeLessThanOrEqual(depth);
+  }
+  expect(SUNDIAL.disc.r).toBeLessThan(SUNDIAL.pillar[0] / 2);
+  expect(SUNDIAL.disc.y - SUNDIAL.disc.r).toBeGreaterThan(SUNDIAL.pillar[2]);
+  expect(SUNDIAL.disc.y + SUNDIAL.disc.r).toBeLessThan(SUNDIAL.pillar[3]);
 });

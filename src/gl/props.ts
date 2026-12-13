@@ -3,6 +3,7 @@ import type { BufferGeometry } from 'three';
 import { terrainY } from '../core/terrain.ts';
 import type { BenchSpot, PropSpot, SolidProps } from '../world/props.solid.ts';
 import { BENCH_SEAT } from '../world/props.solid.ts';
+import { sundialStones } from '../world/solids.ts';
 import { hash01 } from '../world/wall.ts';
 import { buildIronwork } from './ironwork.ts';
 import { SolidBuilder } from './masonry.ts';
@@ -16,13 +17,13 @@ import type { SolidPaint } from './solid.paint.ts';
  * replace, so the flame (world/lamps.ts, at LAMPS.flameOfHeight) stays inside the glass. Load time only.
  */
 
-export type PropKind = 'iron' | 'glass' | 'clay' | 'wood' | 'gilt' | 'painted';
+export type PropKind = 'iron' | 'glass' | 'clay' | 'wood' | 'gilt' | 'painted' | 'stone';
 export type PropBuilders = Record<PropKind, SolidBuilder>;
 
 /**
  * Each kind's tile of the shared atlas and tint (gl/solid.material.ts): blackened iron, the glass warm with a light of
  * its own matching the lantern cards' lit panes, red-brown fired clay, weathered brown painted wood, the Puerta gates'
- * old gilt iron and the obelisk's ink-blue painted timber (gl/ironwork.ts).
+ * old gilt iron, the obelisk's ink-blue painted timber (gl/ironwork.ts) and the sundial's stone, as the pond rim's.
  */
 export const PROP_LOOK: Readonly<Record<PropKind, SolidPaint>> = {
   iron: { tile: 'tile/rim', tint: [0.4, 0.37, 0.35] },
@@ -31,6 +32,7 @@ export const PROP_LOOK: Readonly<Record<PropKind, SolidPaint>> = {
   wood: { tile: 'tile/paper', tint: [0.52, 0.4, 0.3] },
   gilt: { tile: 'tile/rim', tint: [0.66, 0.53, 0.3] },
   painted: { tile: 'tile/paper', tint: [0.2, 0.22, 0.28] },
+  stone: { tile: 'tile/coping', tint: [0.78, 0.76, 0.7] },
 };
 
 /** One builder per kind, each holding its paint. */
@@ -136,4 +138,5 @@ export function buildProps(props: SolidProps, p: PropBuilders): void {
   }
   props.benches.forEach((b, n) => bench(p, b, n));
   buildIronwork(props.gates, props.trellises, p.gilt, p.painted);
+  for (const s of props.dials) for (const st of sundialStones(s.x, s.z, terrainY(s.x, s.z))) p.stone.prism(st.outline, st.y0, st.y1);
 }

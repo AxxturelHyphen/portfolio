@@ -47,7 +47,7 @@ const isRealHref = (href: string): boolean => /^(https?:|mailto:)/.test(href) &&
 
 export interface BindInput { scene: BedScene; projects: readonly Project[]; profile: Profile; lang: Lang; mode: WorldMode }
 
-/** A prop leads somewhere only when its ref is a bed (it travels there); otherwise it is scenery. */
+/** A prop leads somewhere when its ref is a bed (it travels there); one naming a procedural of its bed works in place. */
 const isBedRef = (ref: string | undefined): boolean => ref !== undefined && (BED_IDS as readonly string[]).includes(ref);
 
 /** A slot's own stand point (free roam) rides on its view. */
@@ -59,8 +59,8 @@ function withStand(view: SlotView, slot: Slot): SlotView {
 /**
  * Binds slots to content. Project slots are positional templates: projects (already in projectsOf order) take the
  * free slot that accepts their flower, biggest slot first. Unused project slots are left out, and so is every slot that
- * leads nowhere (a link without a real href, a prop whose ref is not a bed) or belongs to the other camera: those stay
- * scenery. Throws when a project finds no slot, so `npm run check` fails before the garden does.
+ * leads nowhere (a link without a real href, a prop whose ref is neither a bed nor a procedural its bed plays, as the
+ * sundial's disc) or belongs to the other camera: those stay scenery. Throws when a project finds no slot, so `npm run check` fails before the garden does.
  */
 export function bindSlots(b: BindInput): SlotView[] {
   const { scene, projects, profile, lang, mode } = b;
@@ -74,7 +74,7 @@ export function bindSlots(b: BindInput): SlotView[] {
     views.push(withStand({ id: `${scene.id}/${slot.id}`, kind: 'project', project: p, world: [slot.x, slot.y, slot.z], hit: slot.hit, alt: p.title }, slot));
   }
   for (const slot of scene.slots) {
-    if (slot.kind === 'project' || !builtIn(slot, mode) || (slot.kind === 'prop' && !isBedRef(slot.ref))) continue;
+    if (slot.kind === 'project' || !builtIn(slot, mode) || (slot.kind === 'prop' && !isBedRef(slot.ref) && !scene.procedural.some((p) => p.type === slot.ref))) continue;
     const view = withStand({ id: `${scene.id}/${slot.id}`, kind: slot.kind, world: [slot.x, slot.y, slot.z], hit: slot.hit, alt: '' }, slot);
     if (slot.kind === 'link') {
       const link = profile.links.find((l) => l.key === slot.ref);

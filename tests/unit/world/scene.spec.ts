@@ -53,11 +53,12 @@ test('every project binds to a slot of its bed, at its world position', () => {
   expect(bind('rosaleda').find((v) => v.id === 'rosaleda/rose-a')?.world).toEqual([11.88, 1.39, -1.63]);
 });
 
-test('only slots that lead somewhere are bound: real links, props naming a bed, the cat under free roam', () => {
+test('only slots that lead somewhere are bound: real links, props naming a bed or a procedural (the sundial), the cat under free roam', () => {
   const kind = (k: string, mode: 'rail' | 'roam' = 'roam') => BED_IDS.flatMap((b) => bind(b, projectsFor(b), mode).filter((v) => v.kind === k).map((v) => v.id));
   expect(kind('link')).toEqual(['salida/postcard-a']);
   expect(bind('salida').every((v) => v.kind !== 'link' || /^(https?:|mailto:)/.test(v.href ?? ''))).toBe(true);
-  expect(kind('prop')).toEqual(['semillero/ivy']);
+  expect(kind('prop')).toEqual(['estanque/sundial', 'semillero/ivy']);
+  expect(kind('prop', 'rail')).toEqual(['semillero/ivy']);
   expect(kind('pet')).toEqual(['rosaleda/cat']);
   expect(kind('pet', 'rail')).toEqual([]);
   expect(bind('rosaleda').find((v) => v.kind === 'pet')?.alt).toBe('The cat');

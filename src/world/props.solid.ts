@@ -5,14 +5,15 @@ import { builtIn } from './mode.ts';
 /**
  * Free roam's props built as real geometry (gl/props.ts) in place of their cutout cards (world/bed.build.ts leaves the
  * cards out): the standing lanterns, the terracotta pot under the potted rose, the bench the cat sits on, the Puerta's
- * two gilt iron gate leaves and the Rosaleda's ladder obelisk against the wall (its climbing roses stay cards). Pure data
+ * two gilt iron gate leaves, the Rosaleda's ladder obelisk against the wall (its climbing roses stay cards) and the
+ * Estanque's sundial stone under its armillary (world/solids.ts SUNDIAL). Pure data
  * from the beds' placements: where each stands, how tall and how turned. Their collision boxes stay the items' own
  * `block` (world/occluders.ts propBlocks), which the solids fill. Load time only.
  */
 
-export const SOLID_PROP = { lantern: 'sh/lantern', pot: 'sh/pot-a', bench: 'v/bench', gateL: 'pu/leaf-l', gateR: 'pu/leaf-r', trellis: 'v/trestle' } as const;
+export const SOLID_PROP = { lantern: 'sh/lantern', pot: 'sh/pot-a', bench: 'v/bench', gateL: 'pu/leaf-l', gateR: 'pu/leaf-r', trellis: 'v/trestle', dial: 'es/drum-base' } as const;
 /** The sprites free roam builds whole (the lanterns go by their prefix). */
-const WHOLE = new Set<string>([SOLID_PROP.pot, SOLID_PROP.bench, SOLID_PROP.gateL, SOLID_PROP.gateR, SOLID_PROP.trellis]);
+const WHOLE = new Set<string>([SOLID_PROP.pot, SOLID_PROP.bench, SOLID_PROP.gateL, SOLID_PROP.gateR, SOLID_PROP.trellis, SOLID_PROP.dial]);
 
 /** The bench's seat height (m): the cat's y on it in the bed file. */
 export const BENCH_SEAT = 0.47;
@@ -57,17 +58,18 @@ export function lanternRest(it: Placement3, items: readonly Placement3[]): { x: 
   return { x: it.x, y: it.y };
 }
 
-export interface SolidProps { lanterns: PropSpot[]; pots: PropSpot[]; benches: BenchSpot[]; gates: GateSpot[]; trellises: TrellisSpot[] }
+export interface SolidProps { lanterns: PropSpot[]; pots: PropSpot[]; benches: BenchSpot[]; gates: GateSpot[]; trellises: TrellisSpot[]; dials: PropSpot[] }
 
 /** Every solid prop free roam builds in the beds. */
 export function solidProps(scenes: Readonly<Partial<Record<BedId, BedScene3>>>): SolidProps {
-  const out: SolidProps = { lanterns: [], pots: [], benches: [], gates: [], trellises: [] };
+  const out: SolidProps = { lanterns: [], pots: [], benches: [], gates: [], trellises: [], dials: [] };
   for (const scene of Object.values(scenes)) {
     const items = scene.layers.flatMap((l) => l.items).filter((it) => builtIn(it, 'roam'));
     for (const it of items) {
       const spot = { x: it.x, y: it.y, z: it.z, h: (it.h ?? DEFAULT_H) * it.scale, yaw: -it.hinge * DEG };
       if (it.sprite.startsWith(SOLID_PROP.lantern)) out.lanterns.push({ ...spot, ...lanternRest(it, items) });
       else if (it.sprite === SOLID_PROP.pot) out.pots.push(spot);
+      else if (it.sprite === SOLID_PROP.dial) out.dials.push(spot);
       else if (it.sprite === SOLID_PROP.gateL || it.sprite === SOLID_PROP.gateR) out.gates.push({ ...spot, side: it.sprite === SOLID_PROP.gateL ? -1 : 1 });
       else if (it.sprite === SOLID_PROP.trellis && it.block !== undefined) {
         const [left, right, depth] = it.block;

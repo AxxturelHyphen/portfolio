@@ -3,6 +3,7 @@ import type { GroundLayout } from '../gl/ground.ts';
 import { Vector3 } from 'three';
 import { terrainField, terrainRect } from '../core/terrain.ts';
 import { linearHex } from '../gl/colour.ts';
+import { sundialDisc } from '../gl/dial.ts';
 import { grottoSolids } from '../gl/grotto.ts';
 import { grassInto } from '../gl/grass.ts';
 import { createIronGate } from '../gl/irongate.ts';
@@ -288,6 +289,8 @@ export function prepareGl(gfx: GlGfx, g: WorldLayout, scenes: Readonly<Record<Be
     stones.layers.enable(SHADOW_LAYER);
     head(stones);
     gfx.scene.add(solidMesh(back, solidMaterial(), WALL_ORDER), stones);
+    const disc = sundialDisc(scenes.estanque, GROUND_STONE_ORDER + 1);
+    if (disc !== null) gfx.scene.add(disc);
     void garden.ready.then(() => bindSolidTiles(garden.sharedAtlas()));
     if (chalk !== null) createChalkDrive(gfx, scenes, CHALK_ORDER, chalk);
   }

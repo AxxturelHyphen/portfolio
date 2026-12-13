@@ -1,3 +1,4 @@
+import { Vector4 } from 'three';
 import { TERRAIN, terrainField, terrainRect, type TerrainPond } from '../core/terrain.ts';
 import { hash01 } from './wall.ts';
 
@@ -236,4 +237,29 @@ export function kerbStones(path: readonly (readonly [number, number])[], pond: T
     }
   }
   return out;
+}
+
+/**
+ * The Estanque's sundial stone (world/props.solid.ts dials, in place of the drum card): a plinth, a squared pillar and a
+ * cap the armillary card rests on, each a chamfered block, the pillar's front face carrying the phenakistoscope disc
+ * (gl/dial.ts). Sizes in metres: width, depth, bottom and top above the ground at its foot; the disc's radius, centre
+ * height and its lift off the face.
+ */
+export const SUNDIAL = {
+  plinth: [0.66, 0.5, -0.04, 0.09], pillar: [0.48, 0.34, 0.09, 0.7], cap: [0.6, 0.46, 0.7, 0.82], chamfer: 0.03,
+  disc: { r: 0.19, y: 0.4, lift: 0.004 },
+} as const;
+
+/** The disc's uDial (gl/shaders/dial.frag.glsl): its turn, its loop's phase and smear, written by world/sundial.ts. */
+export const SUNDIAL_DIAL = new Vector4();
+
+/** The sundial's three stones standing at (x, z) on ground at height `ground`. */
+export function sundialStones(x: number, z: number, ground: number): RimStone[] {
+  const c = SUNDIAL.chamfer;
+  return [SUNDIAL.plinth, SUNDIAL.pillar, SUNDIAL.cap].map(([w, d, y0, y1]) => {
+    const u = w / 2;
+    const v = d / 2;
+    const corners = [[-u + c, -v], [u - c, -v], [u, -v + c], [u, v - c], [u - c, v], [-u + c, v], [-u, v - c], [-u, -v + c]];
+    return { outline: counterClockwise(corners.flatMap(([a, b]) => [x + a!, z + b!])), y0: ground + y0, y1: ground + y1 };
+  });
 }
