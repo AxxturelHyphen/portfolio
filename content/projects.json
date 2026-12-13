@@ -7,17 +7,32 @@
     "status": "wip",
     "importance": 3,
     "private": true,
-    "year": "[FILL]",
+    "year": 2026,
     "oneLiner": {
       "en": "Final degree project: Laravel web and API with an Ionic + Capacitor Android app.",
       "es": "Proyecto de fin de ciclo: web y API en Laravel con una app Android en Ionic + Capacitor."
     },
-    "problem": { "en": "[FILL]", "es": "[FILL]" },
-    "naiveFails": { "en": "[FILL]", "es": "[FILL]" },
-    "built": { "en": "[FILL]", "es": "[FILL]" },
-    "result": { "en": "[FILL]", "es": "[FILL]" },
+    "problem": {
+      "en": "Owning a car, a motorbike or a van means keeping track of several dates and mileages at once: the ITV inspection, insurance, oil and tyres. Forgetting one means fines, breakdowns or costs that could have been avoided. People who know nothing about mechanics have no simple place that gathers it all. Self-employed people and small businesses with one or more vans usually keep it in scattered notes or spreadsheets.",
+      "es": "Tener un coche, una moto o una furgoneta obliga a recordar fechas y kilómetros de varias cosas a la vez: ITV, seguro, aceite y ruedas. Olvidar una supone multas, averías o gastos evitables. Quien no sabe de mecánica no tiene un sitio sencillo que lo reúna todo. Los autónomos y las pequeñas empresas con una o varias furgonetas suelen llevarlo en notas u hojas de cálculo dispersas."
+    },
+    "naiveFails": {
+      "en": "Existing maintenance apps such as Drivvo or Fuelio focus on logging data and expenses. Notes and spreadsheets end up scattered. My first plan was a single Laravel app with Livewire and no API at all. That stopped working once the project needed a mobile app that uses the same backend: the logic had to live in one place on the server, and the keys for the AI provider could never ship inside the installed app.",
+      "es": "Las apps de mantenimiento que ya existen, como Drivvo o Fuelio, se centran en registrar datos y gastos. Las notas y las hojas de cálculo acaban dispersas. Mi primer plan fue una sola app de Laravel con Livewire y sin ninguna API. Dejó de servir cuando el proyecto necesitó una app móvil que usara el mismo backend: la lógica tenía que estar en un único sitio del servidor, y las claves del proveedor de IA nunca podían ir dentro de la app instalada."
+    },
+    "built": {
+      "en": "I built one Laravel backend with two outputs. The web uses Inertia and React. The Android app uses Ionic, React and Capacitor and only talks to a REST API with Sanctum tokens. The business logic lives on the server, in services and actions shared by both, and partly in PostgreSQL triggers and functions for mileage, due dates and vitality. Each vehicle is a tarot card with a vitality from 0 to 100. An Oracle reads a symptom or an invoice and proposes causes or maintenance entries. They are marked as AI and saved only when the user accepts them.",
+      "es": "Hice un único backend en Laravel con dos salidas. La web usa Inertia y React. La app Android usa Ionic, React y Capacitor y solo habla con una API REST con tokens de Sanctum. La lógica de negocio vive en el servidor, en servicios y acciones que comparten las dos, y en parte en triggers y funciones de PostgreSQL para los kilómetros, los vencimientos y la vitalidad. Cada vehículo es una carta de tarot con una vitalidad de 0 a 100. Un Oráculo lee un síntoma o una factura y propone causas o mantenimientos. Llevan el sello de IA y solo se guardan si el usuario los acepta."
+    },
+    "result": {
+      "en": "Version 1.0.0 is finished and its scope is closed. The web covers vehicles, maintenance, achievements, the Oracle and an admin panel. The Android app installs from an APK published in a release, takes the vehicle photo with the camera and warns about due dates with local notifications. The whole app works without AI. Tests run on every change: Pest on the server and in a real Chromium, Vitest for the app, plus PHPStan and Pint.",
+      "es": "La versión 1.0.0 está terminada y su alcance, cerrado. La web cubre vehículos, mantenimientos, logros, el Oráculo y un panel de administración. La app Android se instala con un APK publicado en una release, hace la foto del vehículo con la cámara y avisa de los vencimientos con notificaciones locales. Toda la app funciona sin IA. Las pruebas corren en cada cambio: Pest en el servidor y en un Chromium real, Vitest en la app, además de PHPStan y Pint."
+    },
     "stack": ["Laravel", "Blade", "Ionic", "Capacitor"],
-    "role": { "en": "[FILL]", "es": "[FILL]" },
+    "role": {
+      "en": "Author. It is my final degree project in Multiplatform Application Development (DAM). I designed the data model and the API, built the backend, the web and the Android app, set up the tests and the Docker images, and kept a written log of every design decision with its reason and its cost.",
+      "es": "Autor. Es mi proyecto de fin de ciclo de Desarrollo de Aplicaciones Multiplataforma (DAM). Diseñé el modelo de datos y la API, hice el backend, la web y la app Android, monté las pruebas y las imágenes de Docker, y llevé un registro escrito de cada decisión de diseño con su motivo y su coste."
+    },
     "links": { "video": "[FILL: short screen recording]" },
     "media": [
       { "type": "image", "src": "[FILL: screenshots]", "alt": { "en": "[FILL]", "es": "[FILL]" } },
@@ -44,7 +59,7 @@
     "result": { "en": "[FILL]", "es": "[FILL]" },
     "stack": ["PHP"],
     "role": { "en": "[FILL]", "es": "[FILL]" },
-    "links": { "repo": "[FILL]", "live": "[FILL]" },
+    "links": { "repo": "https://github.com/AxxturelHyphen/guija-php-playground", "live": "[FILL]" },
     "media": [{ "type": "image", "src": "[FILL]", "alt": { "en": "[FILL]", "es": "[FILL]" } }],
     "featured": false
   },
