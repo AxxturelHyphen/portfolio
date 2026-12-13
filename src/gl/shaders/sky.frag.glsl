@@ -32,6 +32,10 @@ const float SUN_RAYS = 16.0;
 const vec2 RAY_SPAN = vec2(1.18, 1.7);         // the cut rays run between these radii of the disc
 const vec3 DAY_BAND = vec3(1.05, 1.0, 0.92);  // by day the band over the wall is the horizon warmed, a hand tint
 const vec3 SUNSET = vec3(0.9, 0.36, 0.14);     // the afterglow on the sun's side, low over the wall
+// The morning sun rises on the right: its afterglow is gold laid over the blue, never added to it (gold plus blue reads
+// grey-mauve), and it hugs the wall more tightly than the evening's (SUNRISE_LOW), so the clear blue reads above it.
+const vec3 SUNRISE = vec3(0.95, 0.66, 0.26);
+const float SUNRISE_LOW = 0.6;
 const float SUNSET_HEIGHT = 0.07;
 const float STAR_CELL = 0.035;        // about 2 degrees per cell
 
@@ -100,7 +104,9 @@ void main() {
   float side = 0.5 + 0.5 * dot(normalize(dir.xz + 1e-5), moonXZ);
   col += AFTERGLOW * 0.05 * exp(-max(el, 0.0) / 0.025) * side * side;
   float sunSide = 0.5 + 0.5 * dot(normalize(dir.xz + 1e-5), normalize(uSun.xz + 1e-5));
-  col += SUNSET * uDay.w * exp(-max(el, 0.0) / SUNSET_HEIGHT) * sunSide * sunSide * 0.5;
+  float rise = smoothstep(0.0, 0.25, uSun.x);
+  float glow = uDay.w * exp(-max(el, 0.0) / (SUNSET_HEIGHT * (1.0 - SUNRISE_LOW * rise))) * sunSide * sunSide * 0.5;
+  col = mix(col + SUNSET * glow, mix(col, SUNRISE, glow), rise);
 
   float ang = acos(clamp(dot(dir, uMoonBack), -1.0, 1.0));
   float halo = exp(-max(ang - MOON_R, 0.0) / (HALO_R * 0.45));

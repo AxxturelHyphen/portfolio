@@ -68,6 +68,17 @@ const vec3 GRAPHITE = vec3(0.011, 0.010, 0.012);
 // top face and the share a side face of the coping keeps.
 const vec2 MOON_EDGE_Y = vec2(3.08, 3.14);
 const vec2 MOON_EDGE = vec2(0.055, 0.75);
+// Free roam at night the wall stone takes form: the moon rakes along its face from the moon's side (RAKE: along, up,
+// out; the tile's relief bent harder by RAKE_BUMP), the coping shades a band under it (COPE_Y: where it starts and is
+// darkest, under the coping of the 3.2 m wall in content/garden.json; shortcut: one height, a lower wall misses the
+// band), the plants in front break the foot into dappled shade up to PLANT_Y, and the carried lantern washes the wall.
+const vec3 RAKE = vec3(0.8, 0.45, 0.3);
+const float RAKE_GAIN = 2.4;
+const float RAKE_AMBIENT = 0.5;   // the share of the flat sky fill the raking moon takes over
+const float RAKE_BUMP = 1.2;
+const vec3 COPE_Y = vec3(2.4, 3.1, 0.8);   // z: how dark at the coping
+const vec3 PLANT_Y = vec3(0.6, 2.0, 0.7);   // the shade's top edge between x and y metres, z: how dark
+const vec2 WASH = vec2(0.035, 6.5);
 const vec2 GRAZE = vec2(0.05, 0.3);
 const float GRAZE_INK = 0.35;
 // The grotto's rock, drawn by hand: every facet its own tone of the stone (a cut-paper facet), thin darker strata
@@ -139,21 +150,38 @@ void main() {
     tex = mix(vec3(luma(tex)), tex, PATH_HUE);
   }
   vec3 albedo = tex * vTint * (1.0 + vLook.z * smoothstep(0.6, 0.95, n.y));
+  vec3 ng = n;
+  float wall = float(slot <= 1) * (1.0 - rock) * (1.0 - path) * (1.0 - smoothstep(0.3, 0.6, a.y));
+  float wallNight = wall * uEye.z * (1.0 - uDay.x);
   vec2 nxy = tileNormal(slot, uv, dx, dy) * 2.0 - 1.0;
-  n = normalize(n + (t * nxy.x - b * nxy.y) * uTile.y);
+  n = normalize(n + (t * nxy.x - b * nxy.y) * uTile.y * (1.0 + RAKE_BUMP * wallNight));
 
   vec3 night = nightOf(vWorld);
   vec3 ambient = skyFill(n) * AMBIENT_GAIN * (1.0 + FILL * fillAt(vDepth.x));
   vec3 key = keyLight(vWorld, n, mix(KEY_WRAP.x, KEY_WRAP.y, uDay.x));
+  vec3 along = vec3(uMoonDir.x, 0.0, uMoonDir.z) * (1.0 - abs(ng.y));
+  along = normalize(along - ng * dot(along, ng) + vec3(1e-4, 0.0, 0.0));
+  vec3 rake = normalize(along * RAKE.x + vec3(0.0, RAKE.y, 0.0) + ng * RAKE.z);
+  // The raking moon stays clear of the night away from the visitor, so the far wall keeps its courses over the air.
+  vec3 raked = neutralise(uMoonColor) * sat(dot(n, rake)) * RAKE_GAIN * wallNight;
+  key *= 1.0 - wallNight;
+  ambient *= 1.0 - RAKE_AMBIENT * wallNight;
+  float u = dot(vWorld, t);
+  float plantTop = mix(PLANT_Y.x, PLANT_Y.y, fbm3(vec2(u * 0.45, 1.7)));
+  float dapple = mix(0.45, 1.0, valueNoise(vec2(u, vWorld.y) * 3.2));
+  raked *= 1.0 - (COPE_Y.z * sq(smoothstep(COPE_Y.x, COPE_Y.y, vWorld.y))
+    + PLANT_Y.z * dapple * (1.0 - smoothstep(plantTop - 0.4, plantTop, vWorld.y)));
   vec3 rim = uRimColor * sq(max(dot(n, uMoonBack), 0.0)) * 2.0;
-  vec3 hand = handLights(vWorld, n) + lampLights(vWorld, n) + inviteLights(vWorld, n);
+  vec3 dw = uLamp[0].xyz - vWorld;
+  vec3 hand = handLights(vWorld, n) + lampLights(vWorld, n) + inviteLights(vWorld, n)
+    + uLampColor * uDay.y * wall * max(uLamp[0].w, 0.0) * WASH.x * sq(sat(1.0 - dot(dw, dw) / (WASH.y * WASH.y))) * wrapLight(dot(n, normalize(dw)), 0.2);
   vec3 handLit = keyLit(albedo, hand);
   if (path > 0.5) {
     vec3 l = vec3(luma(albedo)) * hand * PATH_LAMP.x;
     l = mix(vec3(luma(l)), l, PATH_LAMP.z);
     handLit = l / (1.0 + luma(l) / PATH_LAMP.y);
   }
-  vec3 lit = paperShoulder(albedo * (ambient + key + rim) * night + handLit + vGlow);
+  vec3 lit = paperShoulder(albedo * ((ambient + key + rim) * night + raked) + handLit + vGlow);
   lit *= 1.0 - FOOT_SHADE.y * uEye.z * (1.0 - smoothstep(0.0, FOOT_SHADE.x, vWorld.y));
   float edge = (1.0 - rock) * (1.0 - path) * uEye.z * smoothstep(MOON_EDGE_Y.x, MOON_EDGE_Y.y, vWorld.y) * mix(MOON_EDGE.y, 1.0, smoothstep(0.6, 0.95, normalize(vNormal).y));
   vec3 moon = neutralise(uMoonColor);

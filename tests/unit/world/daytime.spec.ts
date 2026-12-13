@@ -82,3 +82,26 @@ test('the shadow map changes hands through zero strength at dusk and dawn', () =
   }
   expect(crossings).toBe(2);
 });
+
+test('dawn is clear: never purple and never fogged, a blue sky above a paler horizon', () => {
+  const p = createPalette();
+  for (let h = 5.5; h <= 7.5; h += 0.25) {
+    paletteAt(h, p);
+    // Purple is green under both red and blue; the shade may lean cool but keeps green above red.
+    for (const f of ['skyTop', 'skyHorizon', 'ambient', 'haze'] as const) {
+      const [r, g, b] = p[f];
+      expect(g, `${f} at ${h}`).toBeGreaterThanOrEqual(Math.min(r, b));
+    }
+    expect(p.hazeDensity, `haze at ${h}`).toBeLessThan(0.012);
+    expect(p.skyTop[2], `sky at ${h}`).toBeGreaterThan(p.skyTop[0] * 2);
+  }
+});
+
+test('dawn reads as early morning, not noon: a warmer key over a dimmer, cooler fill and a deeper sky', () => {
+  const dawn = paletteAt(6.5, createPalette());
+  const noon = paletteAt(13, createPalette());
+  const warmth = (c: readonly number[]): number => c[0]! / c[2]!;
+  expect(warmth(dawn.key)).toBeGreaterThan(warmth(noon.key) * 1.3);
+  expect(dawn.ambient[1]).toBeLessThan(noon.ambient[1] * 0.8);
+  expect(dawn.skyTop[1] + dawn.skyHorizon[1]).toBeLessThan(noon.skyTop[1] + noon.skyHorizon[1]);
+});

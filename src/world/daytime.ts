@@ -87,26 +87,30 @@ export const NIGHT: DayPalette = {
   sunEl: -0.5,
 };
 
-/** Dawn: a cool lilac sky going to apricot low down, the sun just up on the right, the lanterns burning low. */
+/**
+ * Dawn: a clear deep blue going down to a gold band over the wall (sky.frag.glsl SUNRISE), the sun just up on the right,
+ * its low warm key against a dim cool slate fill, clean air, the lanterns low. The sky sits darker than the day's so
+ * its blue survives the film's pale grade.
+ */
 const DAWN: DayPalette = {
-  skyTop: linearOf('#4a5d93'),
-  skyHorizon: linearOf('#e3b49a'),
-  ambient: linearOf('#6f7590'),
-  bounce: linearOf('#5d5048'),
-  shadow: linearOf('#463a58'),
-  haze: linearOf('#b8a8b0'),
-  hazeDensity: 0.012,
-  key: linearOf('#f6c9a0', 1.5),
-  keyDir: unit(0.75, 0.3, 0.45),
-  rim: linearOf('#f0c8a8', 0.5),
-  place: 0.15,
-  day: 0.65,
+  skyTop: linearOf('#1f4fa3'),
+  skyHorizon: linearOf('#5d93c2'),
+  ambient: linearOf('#4f6086'),
+  bounce: linearOf('#5a4632'),
+  shadow: linearOf('#33405e'),
+  haze: linearOf('#a9bccc'),
+  hazeDensity: 0.005,
+  key: linearOf('#ffc488', 2.3),
+  keyDir: unit(0.7, 0.3, 0.62),
+  rim: linearOf('#ffc890', 0.6),
+  place: 0.05,
+  day: 0.85,
   shadowSide: 0.25,
   lampPool: 0.3,
   invite: 0.4,
   fireflies: 0,
-  nightSky: 0.15,
-  glow: 0.6,
+  nightSky: 0.05,
+  glow: 0.9,
   sunDisc: 0.9,
   sunAz: 26,
   sunEl: 0.45,
