@@ -370,7 +370,7 @@ export function startGarden(host: GardenHost): GardenRuntime {
   };
   const ready = Promise.all([signs === null ? gfx.warm() : signs.ready.then(() => gfx.warm()), garden.ready]).then(async () => {
     const batch = attachLantern();
-    mothDrive?.attach(garden.sharedAtlas());
+    mothDrive?.attach();
     /** The figure is drawn from the first frame: a roam shot (a still) and the low tier load their page at once. */
     const first = spawn !== undefined ? quality.cfg.atlas : 'lo';
     if (batch !== null) await loadFigure(batch, first).catch(() => undefined);

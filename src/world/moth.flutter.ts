@@ -20,6 +20,8 @@ export const FLUTTER = {
   dartM: [0.15, 0.09, 0.11],
   dartS: [0.53, 0.71, 0.89],
   dartEaseS: 0.12,
+  /** At rest the wings open and close slowly: the mean openness, the swing either side, the period (s). */
+  rest: [0.72, 0.28, 4],
 } as const;
 
 const TAU = Math.PI * 2;
@@ -35,16 +37,22 @@ function smooth(e0: number, e1: number, x: number): number {
   return k * k * (3 - 2 * k);
 }
 
+/** Wing openness at rest at time t: a slow open and close, never a beat. */
+export function restWings(t: number): number {
+  return FLUTTER.rest[0] + FLUTTER.rest[1] * Math.sin((TAU * t) / FLUTTER.rest[2]);
+}
+
 /**
  * Writes the flutter at time t into out: x, y, z offsets (metres) and the wing openness (0 raised together, 1 spread
- * flat). `wander` scales the path (0 holds the body on its line); `still` spreads the wings and holds everything.
+ * flat). `wander` scales the path (0 holds the body on its line); `still` holds the body and only opens and closes
+ * the wings slowly (restWings).
  */
 export function flutterAt(t: number, wander: number, still: boolean, out: Float32Array): void {
   if (still) {
     out[0] = 0;
     out[1] = 0;
     out[2] = 0;
-    out[3] = 1;
+    out[3] = restWings(t);
     return;
   }
   const w = FLUTTER.swingRate;

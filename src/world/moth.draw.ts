@@ -12,8 +12,8 @@ export const MOTH_LOOK = {
   scale: 0.75,
   /** Wing turn about the hinge when raised fully (radians, about 75 degrees). */
   raiseRad: 1.3,
-  /** A dusty, warm cast over the plate's lilac, nearer a night moth's buff. */
-  tint: [0.92, 0.8, 0.62],
+  /** The plate carries its own paper and brass (moth.plate.ts): no cast over it. */
+  tint: [1, 1, 1],
 } as const;
 
 /** Instances in the moth's batch: the left and the right wing. */

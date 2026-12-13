@@ -1,24 +1,27 @@
 /**
  * Free roam's moth and the grotto's ivy. Finds the grotto's mouth (the prop whose reference leads to it), sends the moth
- * to live there and answer the carried lantern, gives it an actor batch on the shared atlas once that is in, and parts
- * the ivy curtain (uPart) as the visitor walks up to it. Reduced motion leaves the curtain closed.
+ * to guide the visitor toward it, gives it an actor batch on its own plate painted in code (world/moth.plate.ts) once
+ * the garden is in, and parts the ivy curtain (uPart) as the visitor walks up to it. Reduced motion leaves the curtain
+ * closed.
  */
+import { CanvasTexture, SRGBColorSpace } from 'three';
 import { clamp01, follow } from '../core/motion.ts';
 import { createActorBatch, sharedUniforms } from '../gl/cutout.material.ts';
-import type { BedId, Clock, CutoutBatch, Gfx } from '../types.ts';
-import type { BuildAtlas } from '../world/bed.build.ts';
+import type { BedId, Clock, CutoutBatch, Gfx, SpriteRect } from '../types.ts';
 import { SCENES } from '../world/garden.ts';
 import type { GardenMoth } from '../world/moth.ts';
 import { MOTH_QUADS } from '../world/moth.draw.ts';
+import { paintMothPlate } from '../world/moth.plate.ts';
 
 /** The curtain: half its width (metres), how far it parts, the distances it starts and ends parting over, ease (s). */
 export const IVY_PART = { halfWidthM: 0.8, partM: 0.14, nearM: 1.4, farM: 3.4, tauS: 0.35 } as const;
 
-const MOTH_SPRITE = 'moth';
+/** The whole plate is the moth: 0.3 by 0.2 m, pivot at the body. */
+const PLATE: SpriteRect = { page: 0, uv: [0, 0, 1, 1], size: [0.3, 0.2], pivot: [0.5, 0.5], pad: 0, sources: ['code:moth.plate'] };
 
 export interface MothDrive {
-  /** The shared atlas is in: the moth gets its batch (once). */
-  attach(atlas: BuildAtlas | null): void;
+  /** The garden is in: the moth gets its plate and its batch (once). */
+  attach(): void;
   /** Stage 'camera', after the lantern: the curtain's parting and the moth's paint order against the visitor. */
   frame(c: Clock, reduced: boolean): void;
 }
@@ -43,16 +46,18 @@ export function createMothDrive(gfx: Gfx, moth: GardenMoth, flame: Float32Array,
   let order = 0;
 
   return {
-    attach(atlas) {
-      const rect = atlas?.manifest.sprites[MOTH_SPRITE];
-      if (batch !== null || atlas === null || rect === undefined) return;
-      const color = atlas.tex.color[rect.page];
-      const normal = atlas.tex.normal[rect.page];
-      if (color === undefined || normal === undefined) return;
+    attach() {
+      if (batch !== null) return;
+      const plate = paintMothPlate();
+      const color = new CanvasTexture(plate.color);
+      const normal = new CanvasTexture(plate.normal);
+      color.colorSpace = SRGBColorSpace;
+      /** Rows top first, as the atlas pages (gl/ktx2.ts). */
+      color.flipY = normal.flipY = false;
       batch = createActorBatch(gfx, color, normal, MOTH_QUADS);
       order = batch.mesh.renderOrder;
       gfx.scene.add(batch.mesh);
-      moth.attach(batch.writer, rect);
+      moth.attach(batch.writer, PLATE);
     },
     frame(c, reduced) {
       const d = Math.hypot(visitor[0]! - mouth[0]!, visitor[1]! - mouth[2]!);
