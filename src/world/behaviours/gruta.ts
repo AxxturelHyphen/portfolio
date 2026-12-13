@@ -37,6 +37,8 @@ const T = { wind: 0.22, hold: 1.1, fade: 0.35, back: 0.75, title: 1.9, hop: 0.28
 
 /** The ring's size on screen: the ball's size times this, held between the bounds (px), and its element's base size. */
 const RING = { k: 2.2, min: 56, max: 112, base: 64 } as const;
+/** The counter's foot never rises above this (px from the top): its tag stays below the top tags and the round's tag. */
+const SCORE_TOP = 100;
 const HOP_M = 0.06;
 /**
  * The toy car's card turn: square enough to the lens to read as a car, its nose (the sprite's left) leading left and a
@@ -259,7 +261,7 @@ export default function gruta(ctx: StreamBedCtx): BedBehaviour {
     if (!entered) return;
     const px = Math.min(RING.max, Math.max(RING.min, ptRing.scale * LANE.ballR * 2 * RING.k));
     ringMover.move(Math.round(ptRing.x), Math.round(ptRing.y), px / RING.base);
-    scoreMover.move(Math.round(ptScore.x), Math.round(ptScore.y), 1);
+    scoreMover.move(Math.round(ptScore.x), Math.round(Math.max(SCORE_TOP, ptScore.y)), 1);
     const off = !ptRing.visible;
     const busy = phase !== 'rest';
     const show = titleS > 0;

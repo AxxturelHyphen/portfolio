@@ -117,7 +117,7 @@ test('cat: clicked, it rubs its note out and follows past its bed, behind the vi
   expect(jardin.errors).toEqual([]);
 });
 
-test('cat: reloaded on its leash in any bed, it and its button are there at once', async ({ page, jardin }) => {
+test('cat: reloaded on its leash in any bed, it and its button are there at once, by key or by tap', async ({ page, jardin, isMobile }) => {
   await page.addInitScript(() => sessionStorage.setItem('jardin.cat', '1'));
   for (const bed of ['estanque', 'salida', 'puerta']) {
     await enterRoam(jardin, `#/b/${bed}`);
@@ -127,8 +127,15 @@ test('cat: reloaded on its leash in any bed, it and its button are there at once
     await page.evaluate(() => {
       document.querySelector('#proxies')?.addEventListener('jardin:activate', (e) => { (window as unknown as { __woke?: string }).__woke = (e as CustomEvent<string>).detail; });
     });
-    await button.focus();
-    await page.keyboard.press('Enter');
+    if (isMobile) {
+      await expect(button, `its button on screen in ${bed}`).toBeVisible();
+      await button.tap();
+      await expect.poll(() => jardin.withApi((api) => api.state().slot), { message: `the first tap focuses it in ${bed}` }).toBe('rosaleda/cat');
+      await button.tap();
+    } else {
+      await button.focus();
+      await page.keyboard.press('Enter');
+    }
     await expect.poll(() => page.evaluate(() => (window as unknown as { __woke?: string }).__woke), { message: `usable in ${bed}` }).toBe('rosaleda/cat');
   }
   expect(jardin.errors).toEqual([]);

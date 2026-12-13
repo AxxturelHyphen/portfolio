@@ -6,7 +6,7 @@ import { enterRoam } from '../helpers/roam.ts';
 // plate, help card) never overlap or leave the screen at six sizes, touch targets are 44 px and 8 px apart, keyboard
 // focus shows a ring that nothing covers, Tab runs top tags, world, plan corner, Escape hands focus back to what opened
 // the layer, every control and dialog has a name, the page language follows EN/ES, start over closes the lit flowers,
-// and the help card and the first-visit slip never stand together.
+// the help card and the first-visit slip never stand together, and the plate's text is 14 px (13 on phones) or more.
 
 type Box = { x: number; y: number; w: number; h: number; what: string };
 
@@ -115,7 +115,11 @@ test('hud: first visit, the name card and the help card take turns and never ove
       const both = await page.evaluate(() => document.querySelector('#hp:popover-open') !== null
         && (document.querySelector<HTMLElement>('.wl-hint')?.checkVisibility({ opacityProperty: true }) ?? false));
       expect(both, `${where}: the help card and the welcome slip never together`).toBe(false);
-      sawPlate ||= await page.locator('.wl[data-state="shown"]').count() > 0;
+      if (!sawPlate && await page.locator('.wl[data-state="shown"]').count() > 0) {
+        sawPlate = true;
+        const px = await page.locator('.wl').evaluate((n) => Math.min(...[...n.querySelectorAll('p')].map((p) => parseFloat(getComputedStyle(p).fontSize))));
+        expect(px, `${where}: the plate's smallest text`).toBeGreaterThanOrEqual(isMobile ? 13 : 14);
+      }
       await expectLaidOut(page, `${where} plate`);
       await page.waitForTimeout(200);
     }
