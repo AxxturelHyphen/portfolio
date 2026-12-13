@@ -77,7 +77,7 @@ export interface Bed {
   prefetch(signal: AbortSignal): Promise<void>; load(gen: number): Promise<void>;
   enter(): void; leave(): void; update(c: Clock, s: State, ch: Machine['ch']): void; dispose(): void;
 }
-export interface BedBehaviour { update?(c: Clock): void; onState?(s: State, prev: State): void; onSlot?(slot: SlotId, e: 'focus' | 'blur' | 'open' | 'close'): void; dispose?(): void }
+export interface BedBehaviour { readonly busy?: boolean; update?(c: Clock): void; onState?(s: State, prev: State): void; onSlot?(slot: SlotId, e: 'focus' | 'blur' | 'open' | 'close'): void; dispose?(): void }
 export interface BedCtx { scene: BedScene; actors: InstanceWriter; machine: Machine; light: LightRig; rig: CameraRig; quality: Quality; content: Content; moth: Moth }
 export type BedModule = { default(ctx: BedCtx): BedBehaviour };
 export interface Residency {

@@ -1,33 +1,50 @@
 /**
- * Grotto behaviour (spec §16, ARCH 2.6 BedModule). P1 stub of the easter egg with real rules: the Coupé pushes a
- * dandelion seed-ball through a stone arch with 2D circle collisions, a goal shows the intertitle, the moth circles
- * and the counter goes up (localStorage, try/catch). Input is one real <button data-gruta-target> inside #proxies
- * (click, tap, Enter: the car lunges at the ball); the score lives in <output data-gruta-score>. Nothing here is
- * modal and nothing listens outside its own nodes, so opening or closing a project is never blocked.
- * The nodes are in the document only while the grotto is entered (its update runs only then), so a resident but
- * unvisited grotto adds nothing to the tab order or the accessibility tree. Every DOM write happens in stage 'dom'.
+ * Grotto behaviour (spec §16, ARCH 2.6 BedModule): the easter egg. A toy copy of the Coupé waits behind a dandelion
+ * seed-ball on the grotto floor, a small stone arch (world/grotto.ts GROTTO.arch) stands down the lane. One real
+ * <button data-gruta-target> ring over the ball (click, tap, Enter or Space) makes the car back up, lunge and push the
+ * ball; the ball rolls (2D circle contact along the lane, then friction) through the arch: a silent-film intertitle
+ * ("Goal!"), the moth circles and the counter on the arch goes up (localStorage, try/catch). A press while a push plays
+ * makes the car hop, so no input goes unanswered. Then the ball fades out where it stopped and a new one grows at the
+ * ring while the car reverses home. The car and the ball are two quads of the bed's own actors (no extra draw).
+ * Nothing here is modal and nothing listens outside its own nodes, so opening or closing a project is never blocked.
+ * The nodes are in the document only while the grotto is entered (its update runs only then). Every DOM write happens
+ * in stage 'dom'. No allocation per frame.
  */
-import type { BedBehaviour, Clock, ScreenPt, State } from '../../types.ts';
+import type { BedBehaviour, Clock, QuadParams, ScreenPt, State } from '../../types.ts';
+import { EASE_OUT, clamp01 } from '../../core/motion.ts';
 import type { StreamBedCtx } from '../bed.ts';
+import { GROTTO } from '../grotto.ts';
+import { QUAD_FLAG, packPhase } from '../quadflags.ts';
+import './gruta.css';
 
 const STORE_KEY = 'jardin.gruta.goals';
 
-/** Game space in car radii; one game unit = GAME.unitOfBed x the bed width in world units. */
-const GAME = {
-  unitOfBed: 0.03,
-  carR: 0.6,
-  ballR: 0.4,
-  ballX: 1.4,
-  archX: 6,
-  archHalfGap: 0.8,
-  kickV: 5,
-  restitution: 0.6,
-  friction: 3,
-  targetPx: 64,
+/** Metres along the lane from the ball's rest point (the arch at `arch`); sizes of the toy car and the ball. */
+const LANE = {
+  arch: 1.25,
+  carW: 0.62,
+  ballR: 0.12,
+  /** The car's centre behind the ball at rest, and how far it backs up before the lunge. */
+  carRest: -0.44,
+  windBack: 0.12,
 } as const;
 
-/** Durations of the stub game (seconds; to move into core/motion.ts with the P3 game). */
-const GAME_S = { kick: 0.3, reset: 0.8, title: 1.5 } as const;
+/** Push physics (m, s): the car's top speed and acceleration, its braking after the hit, the ball's bounce and rolling drag. */
+const PUSH = { carV: 1.4, carAcc: 12, carBrake: 6, restitution: 0.45, drag: 1.25 } as const;
+
+/** Seconds: the wind-up, the hold where the ball stopped, its fade, the car's way home, the intertitle, a hop, the pop. */
+const T = { wind: 0.22, hold: 1.1, fade: 0.35, back: 0.75, title: 1.9, hop: 0.28, pop: 0.45 } as const;
+
+/** The ring's size on screen: the ball's size times this, held between the bounds (px), and its element's base size. */
+const RING = { k: 2.2, min: 56, max: 112, base: 64 } as const;
+const HOP_M = 0.06;
+/**
+ * The toy car's card turn: square enough to the lens to read as a car, its nose (the sprite's left) leading left and a
+ * little away, along the lane's sideways share; the car only ever moves a few centimetres, so the slide never shows.
+ */
+const CAR_FACING = -0.3;
+
+type Phase = 'rest' | 'wind' | 'play' | 'hold' | 'back';
 
 function readGoals(): number {
   try {
@@ -50,157 +67,238 @@ export default function gruta(ctx: StreamBedCtx): BedBehaviour {
   const found = document.getElementById('proxies');
   if (found === null) return {};
   const root: HTMLElement = found;
-  const { scene, machine, rig, moth } = ctx;
+  const { machine, rig, moth, actors, sprites } = ctx;
   const say = (key: string): string => ctx.content.strings[machine.state.lang][key] ?? '[FILL]';
 
-  const coupe = scene.slots.find((sl) => sl.id === 'coupe');
-  /** Slots are in world coordinates. */
-  const ox = coupe?.x ?? ctx.content.garden.anchors[scene.id];
-  const oy = coupe?.y ?? 0;
-  const oz = coupe?.z ?? 0;
-  const unit = Math.abs(scene.bounds[1] - scene.bounds[0]) * GAME.unitOfBed;
+  // The lane on the ground: forward f (toward the arch) and the ball's rest point p0.
+  const { arch } = GROTTO;
+  const fx = Math.cos(arch.yaw);
+  const fz = -Math.sin(arch.yaw);
+  const p0x = arch.x - fx * LANE.arch;
+  const p0z = arch.z - fz * LANE.arch;
 
-  const wrap = document.createElement('div');
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string): HTMLElementTagNameMap[K] => {
+    const e = document.createElement(tag);
+    e.className = cls;
+    return e;
+  };
+  const wrap = el('div', 'gr');
   wrap.dataset['gruta'] = '';
-  wrap.style.cssText = 'position:absolute;inset:0;pointer-events:none;contain:strict';
-  const target = document.createElement('button');
+  const target = el('button', 'gr-ring');
   target.type = 'button';
   target.dataset['grutaTarget'] = '';
-  target.style.cssText = `position:absolute;left:${-GAME.targetPx / 2}px;top:${-GAME.targetPx / 2}px;width:${GAME.targetPx}px;height:${GAME.targetPx}px;border-radius:50%;border:1px dashed currentColor;background:transparent;pointer-events:auto`;
-  const score = document.createElement('output');
+  const score = el('output', 'gr-score');
   score.dataset['grutaScore'] = '';
   score.setAttribute('aria-live', 'polite');
-  score.style.cssText = 'position:absolute;right:1rem;bottom:1rem;pointer-events:none';
-  const title = document.createElement('p');
+  const title = el('div', 'gr-card');
   title.dataset['grutaTitle'] = '';
   title.setAttribute('aria-hidden', 'true');
-  title.style.cssText = 'position:absolute;left:50%;top:40%;margin:0;transform:translate(-50%,-50%);opacity:0;pointer-events:none';
+  const word = el('p', 'gr-word');
+  const tally = el('p', 'gr-tally');
+  title.append(word, tally);
   wrap.append(target, score, title);
-  const mover = ctx.createMover(target);
+  const ringMover = ctx.createMover(target);
+  const scoreMover = ctx.createMover(score);
+
+  // Quads: the toy car (pivot at its wheels) and the seed head of the ball, square to the lens.
+  const carRect = sprites['gr/car'];
+  const ballRect = sprites['gr/ball'];
+  const quad = (flags: number): QuadParams => ({ x: 0, y: 0, z: 0, rot: 0, w: 0, h: 0, px: 0.5, py: 0.5, uv: [0, 0, 0, 0], sway: 0,
+    phase: packPhase(0, flags), lift: 0, facing: CAR_FACING, tint: [1, 1, 1, 1] });
+  const qCar = quad(QUAD_FLAG.fade);
+  const qBall = quad(QUAD_FLAG.noLean | QUAD_FLAG.noShadow | QUAD_FLAG.fade);
+  if (carRect !== undefined) {
+    qCar.uv = carRect.uv;
+    qCar.w = LANE.carW;
+    qCar.h = (LANE.carW * carRect.size[1]) / carRect.size[0];
+    qCar.px = carRect.pivot[0];
+    qCar.py = carRect.pivot[1];
+  }
+  if (ballRect !== undefined) {
+    // The sprite is the seed head on its stem: keep the head, the band 12 to 53 percent down from its top.
+    const [u0, v0, u1, v1] = ballRect.uv;
+    qBall.uv = [u0, v1 - (v1 - v0) * 0.53, u1, v1 - (v1 - v0) * 0.12];
+    qBall.facing = 0;
+  }
 
   let goals = readGoals();
-  const car = { x: 0, y: 0, vx: 0 };
-  const ball = { x: GAME.ballX as number, y: 0, vx: 0, vy: 0 };
-  let kickS = 0;
-  let resetS = 0;
-  let titleS = 0;
+  let phase: Phase = 'rest';
+  let phaseS = 0;
+  const car = { s: LANE.carRest as number, v: 0, hit: false, from: 0 };
+  const ball = { s: 0, v: 0, k: 1 };
   let scored = false;
-  /** The frame the grotto last ran (entered); the 'dom' stage mounts the nodes on that frame and removes them after. */
+  let hopS = 0;
+  let titleS = 0;
+  let popS = 0;
   let enteredFrame = -1;
-  let titleShown = false;
-  let shownGoals = -1;
-  const pt: ScreenPt = { x: 0, y: 0, scale: 0, visible: false };
+  const shown = { title: false, busy: false, pop: false, off: false, goals: -1 };
+  const ptRing: ScreenPt = { x: 0, y: 0, scale: 0, visible: false };
+  const ptScore: ScreenPt = { x: 0, y: 0, scale: 0, visible: false };
 
   function label(): void {
     target.setAttribute('aria-label', say('gruta.push'));
     score.setAttribute('aria-label', say('gruta.score'));
-    title.textContent = say('gruta.goal');
+    word.textContent = say('gruta.goal');
+    shown.goals = -1;
   }
   label();
 
-  const kick = (): void => {
-    if (kickS > 0 || resetS > 0) return;
-    kickS = GAME_S.kick;
-    car.vx = GAME.kickV;
-  };
-  target.addEventListener('click', kick);
+  function rest(): void {
+    phase = 'rest';
+    car.s = LANE.carRest;
+    car.v = 0;
+    ball.s = 0;
+    ball.v = 0;
+    ball.k = 1;
+    hopS = 0;
+    write();
+  }
 
-  function reset(): void {
-    car.x = 0;
-    car.vx = 0;
-    ball.x = GAME.ballX;
-    ball.y = 0;
-    ball.vx = 0;
-    ball.vy = 0;
+  const press = (): void => {
+    if (phase !== 'rest') {
+      if (!machine.state.reduced) hopS = T.hop;
+      return;
+    }
+    phase = machine.state.reduced ? 'play' : 'wind';
+    phaseS = 0;
+    car.hit = false;
     scored = false;
-  }
-
-  function collide(): void {
-    const dx = ball.x - car.x;
-    const dy = ball.y - car.y;
-    const d = Math.hypot(dx, dy);
-    const min = GAME.carR + GAME.ballR;
-    if (d >= min || d < 1e-6) return;
-    const nx = dx / d;
-    const ny = dy / d;
-    ball.x = car.x + nx * min;
-    ball.y = car.y + ny * min;
-    const vn = (car.vx - ball.vx) * nx - ball.vy * ny;
-    if (vn <= 0) return;
-    ball.vx += nx * vn * (1 + GAME.restitution);
-    ball.vy += ny * vn * (1 + GAME.restitution);
-  }
+  };
+  target.addEventListener('click', press);
 
   function goal(): void {
     scored = true;
     goals++;
     writeGoals(goals);
-    titleS = GAME_S.title;
+    titleS = T.title;
+    popS = T.pop;
     moth.celebrate();
-    resetS = GAME_S.reset;
   }
 
   function step(dt: number): void {
-    if (kickS > 0) {
-      kickS -= dt;
-      car.x += car.vx * dt;
-      if (kickS <= 0) car.vx = 0;
+    phaseS += dt;
+    if (hopS > 0) hopS = Math.max(0, hopS - dt);
+    if (titleS > 0) titleS = Math.max(0, titleS - dt);
+    if (popS > 0) popS = Math.max(0, popS - dt);
+    if (phase === 'wind') {
+      car.s = LANE.carRest - LANE.windBack * EASE_OUT(clamp01(phaseS / T.wind));
+      if (phaseS >= T.wind) {
+        phase = 'play';
+        phaseS = 0;
+      }
+    } else if (phase === 'play') {
+      car.v = car.hit ? Math.max(0, car.v - PUSH.carBrake * dt) : Math.min(PUSH.carV, car.v + PUSH.carAcc * dt);
+      car.s += car.v * dt;
+      // Circle contact along the lane: the car's nose meets the ball and hands it its speed with a bounce.
+      const gap = ball.s - car.s - LANE.carW / 2 - LANE.ballR;
+      if (gap <= 0) {
+        ball.s = car.s + LANE.carW / 2 + LANE.ballR;
+        if (car.v > ball.v) ball.v = car.v * (1 + PUSH.restitution);
+        car.hit = true;
+      }
+      const before = ball.s;
+      ball.v = Math.max(0, ball.v - PUSH.drag * dt);
+      ball.s += ball.v * dt;
+      if (!scored && before < LANE.arch && ball.s >= LANE.arch) goal();
+      if (car.hit && car.v === 0 && ball.v === 0) {
+        phase = 'hold';
+        phaseS = 0;
+      }
+    } else if (phase === 'hold') {
+      ball.k = clamp01((T.hold - phaseS) / T.fade);
+      if (phaseS >= T.hold) {
+        phase = 'back';
+        phaseS = 0;
+        car.from = car.s;
+        ball.s = 0;
+      }
+    } else if (phase === 'back') {
+      const k = clamp01(phaseS / T.back);
+      const e = k * k * (3 - 2 * k);
+      car.s = car.from + (LANE.carRest - car.from) * e;
+      // The new ball grows with a little overshoot once the car has cleared its spot.
+      const g = clamp01((k - 0.35) / 0.65);
+      ball.k = g * (1 + 0.18 * Math.sin(Math.PI * g));
+      if (k >= 1) rest();
     }
-    collide();
-    const speed = Math.hypot(ball.vx, ball.vy);
-    if (speed > 0) {
-      const k = Math.max(0, speed - GAME.friction * dt) / speed;
-      ball.vx *= k;
-      ball.vy *= k;
-    }
-    const before = ball.x;
-    ball.x += ball.vx * dt;
-    ball.y += ball.vy * dt;
-    if (!scored && before < GAME.archX && ball.x >= GAME.archX && Math.abs(ball.y) < GAME.archHalfGap) goal();
-    if (resetS > 0) {
-      resetS -= dt;
-      if (resetS <= 0) reset();
-    } else if (kickS <= 0 && ball.vx === 0 && ball.vy === 0 && ball.x !== GAME.ballX) {
-      resetS = GAME_S.reset;
-    }
-    if (titleS > 0) titleS -= dt;
   }
 
-  /** Stage 'dom': mount or unmount on entering or leaving, then transform, opacity and the counter, only on change. */
+  function write(): void {
+    let n = 0;
+    if (carRect !== undefined) {
+      const hop = hopS > 0 ? HOP_M * Math.sin((Math.PI * hopS) / T.hop) : 0;
+      qCar.x = p0x + fx * car.s;
+      qCar.y = hop;
+      qCar.z = p0z + fz * car.s;
+      actors.set(n++, qCar);
+    }
+    if (ballRect !== undefined) {
+      const r = LANE.ballR * ball.k;
+      qBall.x = p0x + fx * ball.s;
+      qBall.z = p0z + fz * ball.s;
+      qBall.y = r;
+      qBall.w = qBall.h = r * 2.1;
+      // The head turns with the lane's sideways share (anticlockwise as it rolls left).
+      qBall.rot = (-fx * ball.s) / LANE.ballR;
+      actors.set(n++, qBall);
+    }
+    actors.count = n;
+    actors.commit(0, n);
+  }
+  write();
+
+  /** Stage 'dom': mount or unmount on entering or leaving, then the ring, the counter and the card, only on change. */
   function paint(c: Clock): void {
     const entered = enteredFrame === c.frame;
     if (entered !== wrap.isConnected) {
       if (entered) root.append(wrap);
       else wrap.remove();
-      mover.reset();
+      ringMover.reset();
+      scoreMover.reset();
     }
     if (!entered) return;
-    mover.move(Math.round(pt.x), Math.round(pt.y), 1);
+    const px = Math.min(RING.max, Math.max(RING.min, ptRing.scale * LANE.ballR * 2 * RING.k));
+    ringMover.move(Math.round(ptRing.x), Math.round(ptRing.y), px / RING.base);
+    scoreMover.move(Math.round(ptScore.x), Math.round(ptScore.y), 1);
+    const off = !ptRing.visible;
+    const busy = phase !== 'rest';
     const show = titleS > 0;
-    if (show !== titleShown) {
-      titleShown = show;
-      title.style.opacity = show ? '1' : '0';
-    }
-    if (shownGoals !== goals) {
-      shownGoals = goals;
+    const pop = popS > 0;
+    if (off !== shown.off) target.toggleAttribute('data-off', (shown.off = off));
+    if (busy !== shown.busy) target.toggleAttribute('data-busy', (shown.busy = busy));
+    if (show !== shown.title) title.toggleAttribute('data-on', (shown.title = show));
+    if (pop !== shown.pop) score.toggleAttribute('data-pop', (shown.pop = pop));
+    if (shown.goals !== goals) {
+      shown.goals = goals;
       score.textContent = String(goals);
+      tally.textContent = `${say('gruta.score')} ${goals}`;
     }
   }
   const offDom = ctx.onDom(paint);
 
   return {
+    /** Keeps the loop awake (the mobile idle pause) until the push, the card and the pop have played out. */
+    get busy() {
+      return phase !== 'rest' || hopS > 0 || titleS > 0 || popS > 0;
+    },
     update(c: Clock) {
+      // Coming back in finds the game at rest, whatever was playing when the visitor left.
+      if (enteredFrame !== c.frame - 1 && phase !== 'rest') rest();
       enteredFrame = c.frame;
+      const moving = phase !== 'rest' || hopS > 0;
       step(c.dt);
-      rig.project(ox + ball.x * unit, oy + ball.y * unit, oz, pt);
+      if (moving) write();
+      rig.project(p0x, LANE.ballR, p0z, ptRing);
+      rig.project(arch.x, 0.72, arch.z, ptScore);
     },
     onState(s: State, prev: State) {
       if (s.lang !== prev.lang) label();
     },
     dispose() {
       offDom();
-      target.removeEventListener('click', kick);
+      target.removeEventListener('click', press);
       wrap.remove();
+      actors.count = 0;
     },
   };
 }

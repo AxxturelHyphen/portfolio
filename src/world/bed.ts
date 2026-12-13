@@ -280,9 +280,9 @@ export class StreamBed implements Bed {
     for (let i = 0; i < this.pets.length; i++) if (this.pets[i]?.slot === slot) this.pets[i]?.wake();
   }
 
-  /** True while a pet is awake or the boss plays (they move on the frame clock, so the loop must not idle). */
+  /** True while a pet is awake, the boss plays or the behaviour animates (on the frame clock: the loop must not idle). */
   get petBusy(): boolean {
-    if (this.boss?.busy === true) return true;
+    if (this.boss?.busy === true || this.behaviour?.busy === true) return true;
     for (let i = 0; i < this.pets.length; i++) if (this.pets[i]?.busy === true) return true;
     return false;
   }

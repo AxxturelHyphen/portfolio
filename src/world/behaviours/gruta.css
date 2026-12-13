@@ -1,0 +1,125 @@
+/*
+ * The grotto game's DOM (behaviours/gruta.ts): the ring over the seed-ball, the goal counter hung over the arch and the
+ * silent-film intertitle. Japanned black plates with cream lettering in the display serif, like the garden's zinc.
+ * The ring and the counter are moved by transform in stage 'dom'; states are attributes written only on change.
+ */
+
+.gr {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  contain: strict;
+}
+
+.gr-ring {
+  position: absolute;
+  top: -32px;
+  left: -32px;
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border: 2px solid var(--zinc-ink);
+  border-radius: 50%;
+  background: rgb(31 23 19 / 0.14);
+  box-shadow: 0 0 0 1px rgb(31 23 19 / 0.5), inset 0 0 0 1px rgb(31 23 19 / 0.5);
+  cursor: pointer;
+  pointer-events: auto;
+  transition: opacity 0.2s, border-color 0.2s, background-color 0.2s;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.gr-ring:hover {
+  border-color: #fff8ea;
+  background-color: rgb(243 230 207 / 0.16);
+}
+
+.gr-ring:focus-visible {
+  outline: 2px solid var(--zinc-ink);
+  outline-offset: 4px;
+}
+
+.gr-ring:active {
+  background-color: rgb(243 230 207 / 0.3);
+}
+
+.gr-ring[data-busy] {
+  opacity: 0.4;
+}
+
+/* Off screen: faded, not hidden, so a keyboard focus on it survives a camera move. */
+.gr-ring[data-off] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.gr-score {
+  position: absolute;
+  top: 0;
+  left: 0;
+  min-width: 1.9em;
+  padding: 0.1em 0.45em 0.15em;
+  border: 1px solid rgb(243 230 207 / 0.45);
+  border-radius: 3px;
+  background: var(--zinc);
+  color: var(--zinc-ink);
+  font: 600 15px/1.2 var(--font-display);
+  text-align: center;
+  translate: -50% -100%;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.35);
+}
+
+.gr-score[data-pop] {
+  border-color: var(--zinc-rose);
+  background: var(--zinc-rose);
+  color: var(--zinc);
+}
+
+.gr-card {
+  position: absolute;
+  top: max(132px, 9%);
+  left: 50%;
+  margin: 0;
+  padding: 18px 44px 16px;
+  border: 1px solid rgb(243 230 207 / 0.7);
+  outline: 1px solid rgb(243 230 207 / 0.35);
+  outline-offset: -7px;
+  background: var(--zinc);
+  color: var(--zinc-ink);
+  text-align: center;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.5);
+  opacity: 0;
+  translate: -50% 0;
+  transition: opacity 0.3s;
+}
+
+.gr-card[data-on] {
+  opacity: 1;
+}
+
+.gr-word {
+  margin: 0;
+  font: 600 clamp(34px, 6vw, 54px)/1.05 var(--font-display);
+}
+
+.gr-tally {
+  margin: 6px 0 0;
+  color: var(--zinc-ink-2);
+  font: 16px/1.2 var(--font-display);
+  letter-spacing: 0.02em;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .gr-card {
+    scale: 0.92;
+    transition: opacity 0.3s, scale 0.45s cubic-bezier(0.22, 1.4, 0.36, 1);
+  }
+
+  .gr-card[data-on] {
+    scale: 1;
+  }
+
+  /* No scale here: the mover's transform carries the tag's place, and a scale would scale that too. */
+  .gr-score {
+    transition: color 0.3s, background-color 0.3s, border-color 0.3s;
+  }
+}

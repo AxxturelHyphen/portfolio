@@ -26,7 +26,22 @@ export const GROTTO = {
   /** The visitor is in the grotto north of `enter` and stays in it until south of `leave` (z). */
   enter: -6.8,
   leave: -6.2,
+  /**
+   * The goal of the grotto's game (behaviours/gruta.ts): a knee-high stone arch the seed-ball rolls through, in front of
+   * the Coupé under the chalked "click the ring", its gap turned to the mouth. Its centre, the lane's heading (radians:
+   * the ball rolls along cos, -sin in x, z; here away from the lens, a little left) and the half gap between its posts.
+   * The lane runs in depth, mid chamber, so the whole game stays in a phone's narrow view from the mouth or the stand.
+   */
+  arch: { x: 33.2, z: -11.2, yaw: 1.75, half: 0.26 },
 } as const;
+
+/** The arch's posts' centres (x, z), either side of the lane, each a post's radius outside the gap. */
+const POST_R = 0.11;
+const ARCH_POSTS = [-1, 1].map((side) => {
+  const a = GROTTO.arch;
+  const k = side * (a.half + POST_R);
+  return [a.x + Math.sin(a.yaw) * k, a.z + Math.cos(a.yaw) * k] as const;
+});
 
 /** The doorway through the mouth and the chamber the body may stand in (annex.ts): corridor, then chamber. */
 export const GROTTO_ANNEX: Annex = {
@@ -38,9 +53,9 @@ export const GROTTO_ANNEX: Annex = {
 
 /**
  * Solid things on the grotto floor the visitor walks round, as prop boxes x0, z0, x1, z1 (occluders.ts propBlocks
- * layout): the flytrap's root.
+ * layout): the flytrap's root and the arch's posts.
  */
-export const GROTTO_BLOCKS = new Float32Array([34.85, -9.3, 35.17, -8.9]);
+export const GROTTO_BLOCKS = new Float32Array([34.85, -9.3, 35.17, -8.9, ...ARCH_POSTS.flatMap(([x, z]) => [x - POST_R, z - POST_R, x + POST_R, z + POST_R])]);
 
 /** True while the visitor at (x, z) is in the grotto; `was` keeps it in until it walks back out past the mouth. */
 export function inGrotto(x: number, z: number, was: boolean): boolean {
@@ -93,6 +108,17 @@ function floorRocks(out: Rock[], count: number, seed: number): void {
   }
 }
 
+/** The game's arch: two posts of two stones each and a long lintel stone across them, square to the lane. */
+function archRocks(out: Rock[]): void {
+  const { yaw, half } = GROTTO.arch;
+  ARCH_POSTS.forEach(([x, z], i) => {
+    out.push({ kind: 'boulder', x, y: 0.1, z, sx: POST_R + 0.02, sy: 0.13, sz: POST_R + 0.02, yaw: yaw + i });
+    out.push({ kind: 'boulder', x, y: 0.32, z, sx: POST_R, sy: 0.12, sz: POST_R, yaw: yaw + i + 2 });
+  });
+  const a = GROTTO.arch;
+  out.push({ kind: 'boulder', x: a.x, y: 0.5, z: a.z, sx: half + POST_R * 2, sy: 0.1, sz: 0.13, yaw: yaw - Math.PI / 2 });
+}
+
 /** Stalactite roots (x, z) and lengths: under the low back of the dome and its sides, clear of the visitor's head. */
 const STALACTITES: readonly (readonly [number, number, number])[] = [
   [33.5, -10.6, 0.5], [32.1, -11.3, 0.42], [35, -11.2, 0.46], [33, -12.4, 0.36], [34.3, -12.6, 0.32],
@@ -108,5 +134,6 @@ export function grottoRocks(low: boolean): Rock[] {
   for (const [x, z, len] of STALACTITES.slice(0, low ? 5 : STALACTITES.length)) {
     out.push({ kind: 'stalactite', x, y: ceilingY(x, z) + 0.06, z, sx: 0.07 + rand() * 0.05, sy: len, sz: 0, yaw: rand() * 6 });
   }
+  archRocks(out);
   return out;
 }

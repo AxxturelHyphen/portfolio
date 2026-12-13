@@ -364,22 +364,6 @@
           "only": "rail"
         },
         {
-          "sprite": "gr/ball",
-          "x": 32.9,
-          "y": 0,
-          "z": -11.0,
-          "scale": 1,
-          "w": 0.16,
-          "lean": 8,
-          "group": "L",
-          "hinge": 0,
-          "size": "small",
-          "foot": "none",
-          "shadow": true,
-          "react": false,
-          "only": "roam"
-        },
-        {
           "sprite": "gr/agate-1",
           "x": 31.55,
           "y": -0.02,
@@ -626,5 +610,6 @@
     }
   ],
   "procedural": [],
-  "behaviour": "gruta"
+  "behaviour": "gruta",
+  "actorSprite": "gr/car"
 }

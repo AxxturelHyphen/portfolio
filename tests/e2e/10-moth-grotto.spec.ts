@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, PROJECTS, test } from '../helpers/jardin.ts';
 
 // Flow 10: the moth and the grotto easter egg (spec 16) never block opening or closing a project, and the egg
-// scores with mouse and with touch. Garden only. The selectors below are the contract the world builder is asked
+// scores with mouse, keyboard and touch. Garden only. The selectors below are the contract the world builder is asked
 // to honour (ARCH 2.8, behaviours/gruta.ts); P1 adjusts them in this one block if they differ.
 
 const GRUTA = {
@@ -44,6 +44,24 @@ test('flow 10 garden: the grotto game never blocks a project and scores with the
   await page.keyboard.press('Escape');
   await jardin.settled();
   expect(await jardin.openDialogs()).toBe(0);
+});
+
+test('flow 10 garden: the grotto game scores with the keyboard, answers a press mid-push and shows the intertitle', async ({ page, jardin, isMobile }) => {
+  test.skip(isMobile, 'keyboard profiles only');
+  await jardin.visit({ mode: 'garden' });
+  await jardin.goto('#/b/gruta');
+  const ring = page.locator(GRUTA.target).first();
+  const before = await score(page);
+  await ring.focus();
+  await expect.poll(async () => {
+    await page.keyboard.press('Enter');
+    return ring.evaluate((el) => el.hasAttribute('data-busy'));
+  }, { message: 'Enter starts a push and the ring shows it is busy' }).toBe(true);
+  await page.keyboard.press('Space'); // a press mid-push is answered (the car hops), not queued
+  await expect(page.locator('[data-gruta-title][data-on]'), 'the goal shows the intertitle').toBeVisible();
+  await expect.poll(() => score(page)).toBe(before + 1);
+  await expect(ring, 'the game comes back to rest').not.toHaveAttribute('data-busy', { timeout: 8000 });
+  await expect(ring).toBeFocused();
 });
 
 test('flow 10 garden: the grotto game scores with touch', async ({ page, jardin, isMobile }) => {
