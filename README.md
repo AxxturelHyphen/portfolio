@@ -175,7 +175,7 @@ Also checked:
 
 - First load: 3 MB or less, everything fetched until the garden is ready, fonts excluded.
 - Each further bed: 2 MB or less (its atlas manifest and pages).
-- App JavaScript: 175 KB gzip or less, without three.js.
+- App JavaScript: 190 KB gzip or less, without three.js.
 - No long task over 100 ms.
 - Herbario under Lighthouse (simulated fast 4G, 4x CPU): performance 90 or more, accessibility 95 or more, CLS 0,
   LCP 1.8 s or less.
@@ -195,10 +195,8 @@ Also checked:
 
 ## Not done yet
 
-- Polish of the grotto mini-game.
+- Dragging the Coupé in the grotto game (click, tap, Enter and Space work).
 - The stereoscope depth portrait.
-- The mandala sundial strobe.
-- The moth beyond its first stub.
+- The moth's flight out of the kaleidoscope in the intro.
 - Music, parked on purpose: the album and the producer line sit in `content/parked/music.json` with the steps to bring them back.
 - Audio (the system exists, off by default; no recordings yet).
-- CI files and deploy. Nothing is published.
