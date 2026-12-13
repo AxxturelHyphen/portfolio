@@ -4,8 +4,9 @@ import { stripTypeScriptTypes } from 'node:module';
 import { join } from 'node:path';
 
 // The cat's voice (src/audio/meow.ts), rendered offline: a meow is audible, never clips, lasts 0.55 to 0.75 s and its
-// pitch rises before it falls further; a chirp is short. The renders are written as wav files for a listen, into the
-// test's output and, when MEOW_WAV_DIR names a folder, there too.
+// pitch rises before it falls further; a chirp is short, close to a meow in level and ends higher than it began. The
+// renders are written as wav files for a listen, into the test's output and, when MEOW_WAV_DIR names a folder, there
+// too.
 
 const RATE = 44100;
 
@@ -107,12 +108,23 @@ test('a meow: audible, unclipped, 0.55 to 0.75 s, its pitch rising about a fourt
   }
 });
 
-test('a chirp: short and audible, unclipped', async ({ page }) => {
-  const { dur, data } = await render(page, 'chirp', 42);
-  keep('chirp.wav', data);
-  expect(dur).toBeGreaterThan(0.15);
-  expect(dur).toBeLessThan(0.26);
-  const peak = data.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
-  expect(peak).toBeLessThan(0.98);
-  expect(peak).toBeGreaterThan(0.05);
+test('a chirp: short, unclipped, peaking 3 to 5 dB under a meow, and ending clearly above where it began', async ({ page }) => {
+  for (const seed of [42, 1234, 98765]) {
+    const { dur, data } = await render(page, 'chirp', seed);
+    if (seed === 42) keep('chirp.wav', data);
+    expect(dur).toBeGreaterThan(0.15);
+    expect(dur).toBeLessThan(0.26);
+    const peak = data.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+    expect(peak).toBeLessThan(0.98);
+    const meow = (await render(page, 'meow', seed)).data.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+    const under = 20 * Math.log10(meow / peak);
+    expect(under, `${under.toFixed(1)} dB under the meow`).toBeGreaterThan(2.5);
+    expect(under, `${under.toFixed(1)} dB under the meow`).toBeLessThan(5.5);
+    const { rms, hz } = analyse(data);
+    const top = Math.max(...rms);
+    const voiced = rms.map((r, i) => (r > top * 0.15 ? i : -1)).filter((i) => i >= 0);
+    const head = median(voiced.slice(0, 3).map((i) => hz[i]!));
+    const tail = median(voiced.slice(-3).map((i) => hz[i]!));
+    expect(tail / head, `ends on the rise (${head.toFixed(0)} to ${tail.toFixed(0)} Hz)`).toBeGreaterThan(1.12);
+  }
 });
