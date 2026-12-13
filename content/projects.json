@@ -4,7 +4,7 @@
     "title": "Garagic",
     "bed": "rosaleda",
     "flower": "rose",
-    "status": "wip",
+    "status": "shipped",
     "importance": 3,
     "private": true,
     "year": 2026,
@@ -28,7 +28,7 @@
       "en": "Version 1.0.0 is finished and its scope is closed. The web covers vehicles, maintenance, achievements, the Oracle and an admin panel. The Android app installs from an APK published in a release, takes the vehicle photo with the camera and warns about due dates with local notifications. The whole app works without AI. Tests run on every change: Pest on the server and in a real Chromium, Vitest for the app, plus PHPStan and Pint.",
       "es": "La versión 1.0.0 está terminada y su alcance, cerrado. La web cubre vehículos, mantenimientos, logros, el Oráculo y un panel de administración. La app Android se instala con un APK publicado en una release, hace la foto del vehículo con la cámara y avisa de los vencimientos con notificaciones locales. Toda la app funciona sin IA. Las pruebas corren en cada cambio: Pest en el servidor y en un Chromium real, Vitest en la app, además de PHPStan y Pint."
     },
-    "stack": ["Laravel", "Blade", "Ionic", "Capacitor"],
+    "stack": ["Laravel", "Inertia", "React", "PostgreSQL", "Ionic", "Capacitor"],
     "role": {
       "en": "Author. It is my final degree project in Multiplatform Application Development (DAM). I designed the data model and the API, built the backend, the web and the Android app, set up the tests and the Docker images, and kept a written log of every design decision with its reason and its cost.",
       "es": "Autor. Es mi proyecto de fin de ciclo de Desarrollo de Aplicaciones Multiplataforma (DAM). Diseñé el modelo de datos y la API, hice el backend, la web y la app Android, monté las pruebas y las imágenes de Docker, y llevé un registro escrito de cada decisión de diseño con su motivo y su coste."
