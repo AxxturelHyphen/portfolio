@@ -1245,6 +1245,22 @@
           "only": "roam"
         },
         {
+          "sprite": "sh/clump-1",
+          "x": 30.42,
+          "y": 0,
+          "z": -0.03,
+          "scale": 1,
+          "h": 0.24,
+          "hinge": 6,
+          "lean": 8,
+          "size": "small",
+          "group": "M",
+          "foot": "none",
+          "shadow": true,
+          "react": false,
+          "rot": 3
+        },
+        {
           "sprite": "se/pod-b",
           "x": 31.45,
           "y": 0,

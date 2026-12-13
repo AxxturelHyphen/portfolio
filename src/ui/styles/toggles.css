@@ -28,7 +28,6 @@
   --tg-ink-2: #ece7dc;
   --tg-mark: var(--zinc-rose);
   --tg-rim: rgb(196 204 198 / 0.3);
-  --tg-emboss: 0 -1px 0 rgb(0 0 0 / 0.55), 0 1px 0 rgb(255 255 255 / 0.08);
   --tg-shadow: var(--cast);
   --tg-hole: 9px;
   position: fixed;
@@ -45,7 +44,6 @@ html:not([data-mode="garden"]) :is(#toggles, .pn-bar) {
   --tg-ink-2: var(--ink-2);
   --tg-mark: var(--rose);
   --tg-rim: rgb(20 18 16 / 0.45);
-  --tg-emboss: none;
   --tg-shadow: var(--cast-paper);
 }
 
@@ -111,7 +109,6 @@ html:not([data-mode="garden"]) :is(#toggles, .pn-bar) {
   font-size: 1rem;
   line-height: 1.2;
   text-decoration: none;
-  text-shadow: var(--tg-emboss);
   white-space: nowrap;
   cursor: pointer;
   filter: var(--tg-shadow) drop-shadow(var(--sx, 1px) var(--sy, 2px) 2px rgb(4 6 10 / 0.28));
@@ -261,7 +258,7 @@ html:not([data-mode="garden"]) :is(#toggles, .pn-bar) {
 .tg-note {
   width: 16rem;
   padding: 0.75rem 0.875rem;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   line-height: 1.45;
 }
 

@@ -146,10 +146,6 @@
   transform: scaleX(-1);
 }
 
-.px-sign-name {
-  text-shadow: 0 1px 0 rgb(0 0 0 / 0.55);
-}
-
 /* Each destination gets its own label tilt, cane lean and tip height, so no two scenes show the same pair. */
 .px-sign[data-bed="puerta"] {
   --tilt: -2.6deg;
@@ -301,10 +297,6 @@
 
 .px-signs[data-roam] :is(.px-sign-cane, .px-sign-lash, .px-sign-hand) {
   display: none;
-}
-
-.px-signs[data-roam] .px-sign-name {
-  text-shadow: none;
 }
 
 .px-signs[data-roam] .px-sign[data-off] {

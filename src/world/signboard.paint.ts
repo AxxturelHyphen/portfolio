@@ -1,7 +1,7 @@
 /**
  * Paints free roam's signposts into one canvas atlas (layout in world/signboard.ts) as hand-cut, engraved paper like
  * the garden's archival cutouts: a small tin lantern and one plank per sign (the post and arm are real timber,
- * gl/signwood.ts). A plank is faded bottle green paint, dry-brushed and hatched, scissor-cut with a
+ * gl/signwood.ts). A plank is dark bottle green paint, dry-brushed and hatched, scissor-cut with a
  * chipped corner worn back to wood and hung a degree or two off level, with a hand-ruled cream border, the place name
  * lettered in Kalnia cream and an engraved manicule pointing the way. Every part has a thin dark ink edge and no
  * sheen. Seeded, so a sign keeps its cut and wear; run at load and on a language change, never per frame.
@@ -11,8 +11,9 @@ import { cutOutline, dryBrush, hatch, seeded, speckle, type Box, type Pt, type R
 import { ATLAS, BOARD, LANTERN_RECT, plankRect } from './signboard.ts';
 
 const EDGE = '#16110c';
-const LETTERING = '#e3d7b7';
-const PAINT = { base: '#36463b', chalk: '#8d9a86', shade: '#1b241e', fleck: '#d3d6c3' } as const;
+const LETTERING = '#faf3df';
+/** Dark paint and bright lettering: the lit plank keeps 4.5:1 under the midday sun and the lantern's pool. */
+const PAINT = { base: '#111a15', chalk: '#3d4a3c', shade: '#0a100d', fleck: '#d3d6c3' } as const;
 const WOOD = { shade: '#241a11', bare: '#7b6446' } as const;
 const IRON = '#1d1a17';
 export const FONT_FAMILY = 'Kalnia, Georgia, "Times New Roman", serif';
@@ -217,7 +218,7 @@ function paintPlank(ctx: CanvasRenderingContext2D, i: number, name: string, dir:
   hatch(ctx, board, -0.85, 5.5, PAINT.shade, 0.3, rand);
   hatch(ctx, { ...board, y: hh * 0.2, h: hh }, -0.85, 3.6, PAINT.shade, 0.45, rand);
   wear(ctx, chipAt, rand);
-  speckle(ctx, board, PAINT.fleck, 0.14, 220, rand);
+  speckle(ctx, board, PAINT.fleck, 0.07, 220, rand);
   ctx.restore();
 
   // The hand-ruled border, broken where the brush lifted.

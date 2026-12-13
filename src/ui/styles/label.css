@@ -5,7 +5,7 @@
  * behind the text (::before) in cream gone a little blue with dusk, foxed at the edges, never textured under the
  * words; it sits close on the scene with a tight contact shadow under a soft cast one.
  * #label carries the tag's top-left corner by a transform written in stage 'dom'; .lb carries the rise and the fade.
- * Contrast on the darkest card stop (#bfb49c): --tag-ink 8.5:1, --tag-ink-2 6.9:1, the stamp's rose (#761720) 5.3:1.
+ * Contrast on the darkest card stop (#bfb49c): --tag-ink 8.5:1, --tag-ink-2 6.9:1, the stamp's oxblood (#5e0f18) 6.6:1, 5.3:1 in the card's darkest corner.
  */
 
 #label {
@@ -139,7 +139,7 @@
   bottom: 22px;
   padding: 0.0625em 0.5em 0.125em;
   border: 3px double currentcolor;
-  color: #761720;
+  color: #5e0f18;
   font-family: var(--font-ui);
   font-size: 0.875rem;
   font-weight: 600;
