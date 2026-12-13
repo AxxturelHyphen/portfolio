@@ -2,7 +2,7 @@
  * The doll's head (world/doll.ts): a stuffed burlap sack, not a ball. A flat crown with two soft corners where the
  * cloth is gathered, cheeks and jaw full low on the head, two panels puffed either side of a welted seam that runs over
  * the crown from ear to ear and down the back, a little lopsided and dented where the stuffing settled. Sewn over it:
- * cross stitches along both seams, a mouth of uneven stitches and a patch held on by a blanket stitch.
+ * cross stitches along both seams, a small smile in running stitch and a patch held on by a blanket stitch.
  */
 import { TorusGeometry, Vector3 } from 'three';
 import { add, at, BURLAP, DARK_THREAD, dome, jitter, KIND, PATCH, stitch, strip, THREAD, THREAD_R, vert, type Built } from './doll.sew.ts';
@@ -142,7 +142,7 @@ function seams(b: Built, part: number): void {
   }
 }
 
-/** Two black buttons for eyes, each in its rim, and a mouth of uneven stitches. */
+/** Two black buttons for eyes, each in its rim, and a small stitched smile. */
 function face(b: Built, part: number): void {
   const p = new Vector3();
   const n = new Vector3();
@@ -155,17 +155,16 @@ function face(b: Built, part: number): void {
     add(b, dome(0.046, 0.022, 16, 6, 0.5), at(t.copy(p).addScaledVector(n, 0.006), z.copy(n).negate(), up), part, BUTTON, KIND.button);
     add(b, new TorusGeometry(0.043, 0.007, 5, 14), at(t.copy(p).addScaledVector(n, 0.002), up, n), part, BUTTON, KIND.button);
   }
+  // The mouth: a running stitch along a small arc whose corners turn up, each corner closed by a short tick.
+  const arc = (s: number, out: Vector3): Vector3 => headAt(s * 0.21, -0.33 + 0.09 * s * s, out, n);
   let k = 200;
-  for (let i = 0; i < 7; i++) {
-    const s = (i - 3) / 3 + 0.04 * jitter(k++);
-    const az = s * 0.3;
-    const el = -0.36 + 0.08 * s * s;
-    const tilt = 0.05 * jitter(k++);
-    const half = 0.065 + 0.022 * jitter(k++);
-    headPoint(az + tilt, el - half, a);
-    headPoint(az - tilt, el + half + 0.01 * jitter(k++), z);
-    headAt(az, el, t, n);
-    stitch(b, part, a, z, n, DARK_THREAD, THREAD_R * 0.8);
+  for (let i = 0; i < 5; i++) {
+    arc(-1 + (2 * i) / 5 + 0.04 + 0.02 * jitter(k++), a);
+    stitch(b, part, a, arc(-1 + (2 * (i + 1)) / 5 - 0.04 + 0.02 * jitter(k++), z), n, DARK_THREAD, THREAD_R);
+  }
+  for (const s of [-1, 1]) {
+    headAt(s * 0.215, -0.243, t, n);
+    stitch(b, part, headPoint(s * 0.237, -0.268, a), headPoint(s * 0.193, -0.218, z), n, DARK_THREAD, THREAD_R * 0.85);
   }
 }
 
