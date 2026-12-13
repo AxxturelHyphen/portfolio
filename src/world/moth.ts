@@ -5,8 +5,9 @@
  * flutters on an erratic path (moth.flutter.ts) and is drawn as two hinged wing cards (moth.draw.ts) cut from its
  * own plate (moth.plate.ts).
  */
+import { Vector3 } from 'three';
 import type { Clock, InstanceWriter, LightRig, Machine, Moth, ScreenPt, SlotView, SpriteRect, State } from '../types.ts';
-import { INTRO, MOTH, clamp01, follow } from '../core/motion.ts';
+import { EASE_SPRING, INTRO, MOTH, clamp01, follow } from '../core/motion.ts';
 import type { GardenRig } from './camera.ts';
 import { createMothDraw } from './moth.draw.ts';
 import { flutterAt, restWings } from './moth.flutter.ts';
@@ -34,6 +35,12 @@ const BANK = { perMS: 0.35, max: 0.5, tauS: 0.15 } as const;
 
 /** Free roam: how fast the path's wander and the wings ease from one phase to the next (s), so no phase change jumps. */
 const EASE_S = 0.5;
+
+/**
+ * Free roam, the intro's last beat (spec 16): the moth leaves the kaleidoscope's centre, this far before the lens (m),
+ * for its place by the lantern. Only on an intro that plays at its own pace (no skip, no reduced motion, no frozen time).
+ */
+const KALEIDO_M = 1.5;
 
 export interface GardenMoth extends Moth {
   /** World x, y, z and wing openness 0..1. */
@@ -67,6 +74,10 @@ export function createMoth(rig: GardenRig): GardenMoth {
   const flutter = new Float32Array(4);
   let bank = 0;
   let lastX = 0;
+  /** The intro flight: null until the intro reaches the moth's beat, then whether it flies; its progress 0..1. */
+  let fly: boolean | null = null;
+  let flyK = 1;
+  const eye = new Vector3();
 
   function nearestProject(slots: readonly SlotView[], x: number, y: number): SlotView | null {
     let best: SlotView | null = null;
@@ -172,13 +183,24 @@ export function createMoth(rig: GardenRig): GardenMoth {
     }
     flutterAt(c.t, wander, s.reduced, flutter);
     const wing = flutter[3]! + (restWings(c.t) - flutter[3]!) * rest;
-    const x = pos[0]! + flutter[0]!;
+    let bx = pos[0]!;
+    let by = pos[1]!;
+    let bz = pos[2]!;
+    if (flyK < 1) {
+      const cam = rig.camera;
+      cam.getWorldDirection(eye).multiplyScalar(KALEIDO_M).add(cam.position);
+      const e = 1 - EASE_SPRING(flyK);
+      bx += (eye.x - bx) * e;
+      by += (eye.y - by) * e;
+      bz += (eye.z - bz) * e;
+    }
+    const x = bx + flutter[0]!;
     const still = first || c.frozen || s.reduced || c.dt <= 0;
     const lean = still ? 0 : Math.max(-BANK.max, Math.min(BANK.max, (-(x - lastX) / c.dt) * BANK.perMS));
     bank = still ? 0 : follow(bank, lean, BANK.tauS, c.dt);
     lastX = x;
     pos[3] = wing;
-    draw.write(x, pos[1]! + flutter[1]!, pos[2]! + flutter[2]!, wing, bank, alpha);
+    draw.write(x, by + flutter[1]!, bz + flutter[2]!, wing, bank, alpha);
   }
 
   return {
@@ -211,8 +233,13 @@ export function createMoth(rig: GardenRig): GardenMoth {
       celebrateS = c.frozen ? 0 : Math.max(0, celebrateS - dt);
       angle = c.frozen ? PATH.circleRadPerS * c.t : angle + PATH.circleRadPerS * dt;
       const introAt = INTRO.moth[0] / INTRO.totalS;
-      alpha = s.phase === 'intro' ? clamp01((ch.intro.value - introAt) / (1 - introAt)) : 1;
+      const k = (ch.intro.value - introAt) / (1 - introAt);
+      alpha = s.phase === 'intro' ? clamp01(k) : 1;
       if (flight !== null) {
+        /** Decided once, as the beat starts: a skip or reduced motion has the tween running faster than its own pace. */
+        fly ??= k >= 0 ? s.phase === 'intro' && !s.reduced && !c.frozen && k < 1 && ch.intro.velocity > 0 && ch.intro.velocity <= 1.1 / INTRO.totalS : null;
+        flyK = fly === true && s.phase === 'intro' ? clamp01(k) : 1;
+        if (flyK < 1) alpha = clamp01(4 * k);
         roamStep(c, s, ch.open.value > 0.001 || ch.open.target > 0, slots, flight);
         return;
       }
