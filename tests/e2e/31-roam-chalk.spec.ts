@@ -116,3 +116,20 @@ test('cat: clicked, it rubs its note out and follows past its bed, behind the vi
   await expect.poll(async () => (await note(page, 'cat'))?.opacity, { message: 'and its note comes back' }).toBe(1);
   expect(jardin.errors).toEqual([]);
 });
+
+test('cat: reloaded on its leash in any bed, it and its button are there at once', async ({ page, jardin }) => {
+  await page.addInitScript(() => sessionStorage.setItem('jardin.cat', '1'));
+  for (const bed of ['estanque', 'salida', 'puerta']) {
+    await enterRoam(jardin, `#/b/${bed}`);
+    await expect.poll(() => catAt(page), { timeout: 15000, message: `following in ${bed}` }).not.toBeNull();
+    const button = page.getByRole('button', { name: 'The cat' });
+    await expect(button, `its button in ${bed}`).toHaveCount(1);
+    await page.evaluate(() => {
+      document.querySelector('#proxies')?.addEventListener('jardin:activate', (e) => { (window as unknown as { __woke?: string }).__woke = (e as CustomEvent<string>).detail; });
+    });
+    await button.focus();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __woke?: string }).__woke), { message: `usable in ${bed}` }).toBe('rosaleda/cat');
+  }
+  expect(jardin.errors).toEqual([]);
+});

@@ -1,4 +1,4 @@
-import type { AtlasManifest, AtlasTextures, BedBehaviour, BedId, Clock, CutoutBatch, GardenDeps, GardenHandle, Phase, QuadParams, SpriteRect, State } from '../types.ts';
+import type { AtlasManifest, AtlasTextures, BedBehaviour, BedId, Clock, CutoutBatch, GardenDeps, GardenHandle, Phase, QuadParams, SlotView, SpriteRect, State } from '../types.ts';
 import puerta from '../../content/beds/puerta.json' with { type: 'json' };
 import rosaleda from '../../content/beds/rosaleda.json' with { type: 'json' };
 import estanque from '../../content/beds/estanque.json' with { type: 'json' };
@@ -18,6 +18,7 @@ import { writeWall } from './wall.ts';
 import { writeCrowns, writeHedge } from './crowns.ts';
 import { ITEM_DEFAULTS, type BedScene3, type WorldLayout } from './layout.ts';
 import { createMemory, type GardenMemory } from './memory.ts';
+import { catLeash } from './pet.leash.ts';
 
 /**
  * The garden (cook/ARCH.md 2.6): six beds along X, the residency that streams them, and the always-resident overview
@@ -143,6 +144,10 @@ export function createGarden(d: GardenDeps & { kit: StreamKit; rig: GardenRig; r
     else residency.want(here ?? active, machine.state.phase === 'travel' ? active : heading ?? active, hovered);
   };
 
+  /** A bed's slots for its proxies, then, while the cat follows on its leash, the pets of the other beds (bound from the start, so a reload anywhere keeps its button). */
+  const slotsOf = (bed: StreamBed): readonly SlotView[] =>
+    catLeash.on ? [...bed.slots, ...list.flatMap((b) => (b === bed ? [] : b.slots.filter((v) => v.kind === 'pet')))] : bed.slots;
+
   /** Enters the bed the camera has settled on as soon as it is ready; leaves it the moment the camera moves on. */
   const syncEntered = (): void => {
     const s = machine.state;
@@ -157,7 +162,7 @@ export function createGarden(d: GardenDeps & { kit: StreamKit; rig: GardenRig; r
     if (bed?.state !== 'ready') return;
     bed.enter();
     bed.focus(s.slot);
-    proxies.mountSlots(target, bed.slots);
+    proxies.mountSlots(target, slotsOf(bed));
     entered = bed;
   };
 
@@ -184,7 +189,7 @@ export function createGarden(d: GardenDeps & { kit: StreamKit; rig: GardenRig; r
     if (s.lang !== prev.lang) {
       for (const bed of list) bed.setLang(s.lang);
       mountBeds();
-      if (entered !== null) proxies.mountSlots(entered.id, entered.slots);
+      if (entered !== null) proxies.mountSlots(entered.id, slotsOf(entered));
     }
     syncEntered();
     if (entered !== null && s.slot !== prev.slot) entered.focus(s.slot);
