@@ -43,6 +43,8 @@ export interface Framing { up: number; back: number; pitch: number; fov: number;
 
 /** Below this width / height the follow camera uses its portrait framing (the rail's own threshold). */
 export const PORTRAIT_ASPECT = 0.8;
+/** Portrait puts the visitor lower than FOLLOW.at: less bare ground in front of it, more of the bed behind. */
+export const PORTRAIT_AT = 0.645;
 
 /** A framing's parameters (a NearFraming, mutable): what the walking and near framings blend in frame code. */
 export interface FramingParams { up: number; downDeg: number; fov: number; moonAt: number; at: number }
@@ -61,18 +63,18 @@ function framingOf(p: Readonly<FramingParams>, aspect: number, out: Framing): Fr
 
 /**
  * Landscape: FOLLOW_FRAMINGS[name] (FOLLOW.framing by default); portrait: the phone framing. The back offset puts the
- * visitor's ground point at FOLLOW.at of the screen height from the top.
+ * visitor's ground point at FOLLOW.at (PORTRAIT_AT on portrait) of the screen height from the top.
  */
 export function framingFor(aspect: number, out: Framing, name = FOLLOW.framing): Framing {
-  const f = aspect >= PORTRAIT_ASPECT ? FOLLOW_FRAMINGS[name] : FOLLOW_FRAMINGS.phone;
-  return framingOf({ ...f, at: FOLLOW.at }, aspect, out);
+  const portrait = aspect < PORTRAIT_ASPECT;
+  return framingOf({ ...(portrait ? FOLLOW_FRAMINGS.phone : FOLLOW_FRAMINGS[name]), at: portrait ? PORTRAIT_AT : FOLLOW.at }, aspect, out);
 }
 
 /** The parameters of the walking (near false) or near framing for an aspect. */
 export function paramsFor(aspect: number, near: boolean, out: FramingParams): FramingParams {
   const portrait = aspect < PORTRAIT_ASPECT;
   const walk = portrait ? FOLLOW_FRAMINGS.phone : FOLLOW_FRAMINGS[FOLLOW.framing];
-  const f: NearFraming = near ? (portrait ? NEAR_FRAMINGS.phone : NEAR_FRAMINGS.landscape) : { ...walk, at: FOLLOW.at };
+  const f: NearFraming = near ? (portrait ? NEAR_FRAMINGS.phone : NEAR_FRAMINGS.landscape) : { ...walk, at: portrait ? PORTRAIT_AT : FOLLOW.at };
   out.up = f.up;
   out.downDeg = f.downDeg;
   out.fov = f.fov;

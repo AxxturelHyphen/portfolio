@@ -245,17 +245,18 @@ export interface FollowFraming { readonly up: number; readonly downDeg: number; 
 /**
  * The follow framings. Landscape uses the one FOLLOW.framing names; `low`, `mid` and `high` are the candidates compared
  * blind (closer and lower to farther and steeper, each with a band of sky over the wall). Portrait always uses `phone`:
- * a 52 degree fov, lower and shallower than before so the moon hangs whole over the wall top even with the focus nudge
- * and the visitor at the back wall, and the moon at La Puerta (10 degrees left) stays inside the frame
- * (tests/unit/ui/phone.spec.ts). The figure (1.2 m drawn) stands about 13.4 percent of the frame tall: on a 390 px
- * screen its size and the ground seen across (about 3.9 m) trade one for one, and the nearest flowers either side of a
- * stand point (Rosaleda's rose 1.9 m aside) must stay on screen to be tapped.
+ * a 54 degree fov looking 22 degrees down on the visitor set low (PORTRAIT_AT in world/follow.ts), so the moon hangs
+ * whole over the wall top even with the focus nudge and the visitor at the back wall, and the moon at La Puerta
+ * (10 degrees left) stays inside the frame (tests/unit/ui/phone.spec.ts). The figure (1.2 m drawn) stands about
+ * 14.1 percent of the frame tall: on a 390 px screen its size and the ground seen across (about 3.7 m) trade one for
+ * one, and the nearest flowers either side of a stand point (Rosaleda's rose 1.9 m aside) must stay on screen to be
+ * tapped.
  */
 export const FOLLOW_FRAMINGS = {
   low: { up: 3.8, downDeg: 21, fov: 48, moonAt: 0.07 },
   mid: { up: 5, downDeg: 26, fov: 48, moonAt: 0.07 },
   high: { up: 6.4, downDeg: 31, fov: 48, moonAt: 0.07 },
-  phone: { up: 3.8, downDeg: 19, fov: 52, moonAt: 0.08 },
+  phone: { up: 4, downDeg: 22, fov: 54, moonAt: 0.08 },
 } as const satisfies Record<string, FollowFraming>;
 
 export type LandscapeFraming = Exclude<keyof typeof FOLLOW_FRAMINGS, 'phone'>;

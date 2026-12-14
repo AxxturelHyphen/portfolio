@@ -321,7 +321,8 @@ export function createGarden(d: GardenDeps & { kit: StreamKit; rig: GardenRig; r
       for (let i = 0; i < cards.length; i++) {
         const card = cards[i];
         if (card === undefined) continue;
-        const alpha = 1 - card.bed.reveal.value;
+        // Free roam walks up to an unloaded bed: its flat low-res card would stand close to the lens, so it never shows.
+        const alpha = roam === null ? 1 - card.bed.reveal.value : 0;
         if (Math.abs(alpha - card.alpha) > 0.002 || (alpha === 0) !== (card.alpha === 0)) writeCard(card, alpha);
       }
     },
