@@ -8,8 +8,8 @@ import type { InstanceWriter, QuadParams, SpriteRect } from '../types.ts';
 import { QUAD_FLAG, packPhase } from './quadflags.ts';
 
 export const MOTH_LOOK = {
-  /** Share of the plate's size (the plate is 0.3 m across). */
-  scale: 0.75,
+  /** Share of the plate's size (the plate is 0.3 m across): twice the old 0.75, so it reads at walking distance. */
+  scale: 1.5,
   /** Wing turn about the hinge when raised fully (radians, about 75 degrees). */
   raiseRad: 1.3,
   /** The plate carries its own paper and brass (moth.plate.ts): no cast over it. */

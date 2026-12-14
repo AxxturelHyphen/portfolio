@@ -246,8 +246,8 @@ export function kerbStones(path: readonly (readonly [number, number])[], pond: T
  * height and its lift off the face.
  */
 export const SUNDIAL = {
-  plinth: [0.66, 0.5, -0.04, 0.09], pillar: [0.48, 0.34, 0.09, 0.7], cap: [0.6, 0.46, 0.7, 0.82], chamfer: 0.03,
-  disc: { r: 0.19, y: 0.4, lift: 0.004 },
+  plinth: [0.89, 0.68, -0.04, 0.12], pillar: [0.65, 0.46, 0.12, 0.95], cap: [0.81, 0.62, 0.95, 1.11], chamfer: 0.04,
+  disc: { r: 0.26, y: 0.54, lift: 0.004 },
 } as const;
 
 /** The disc's uDial (gl/shaders/dial.frag.glsl): its turn, its loop's phase and smear, written by world/sundial.ts. */

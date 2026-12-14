@@ -47,14 +47,18 @@ const float PAD_SWELL = 0.55;                         // radians per second: a b
 const float PAD_SLOPE = 0.03;
 const float PAD_SHEEN = 0.25;
 const float PAD_RIM_DARK = 0.35;
-// The lanterns on the water: a column at each flame's bearing from the eye, broken by the surface (elevation ignored,
-// as the moon's). Lamp 0 is the carried lantern.
-const float LAMP_COLUMN_WIDTH = 0.2;                  // metres across, at the flame's foot
-const vec2 LAMP_COLUMN_SPAN = vec2(-1.2, 4.2);        // metres along it, from nearer the eye to past the flame's foot
-const float LAMP_COLUMN_GAIN = 0.2;
+// The lanterns on the water: a thin streak at each flame's bearing from the eye, centred where a flat mirror would show
+// the flame and stretched along the view by the surface, so a lantern on the near bank lays none. Lamp 0 is carried.
+const float LAMP_COLUMN_WIDTH = 0.06;                 // metres across, at the mirror point
+const vec2 LAMP_COLUMN_SPAN = vec2(-1.4, 0.8);        // metres along it, nearer the eye and past the mirror point
+const float LAMP_COLUMN_GAIN = 0.3;
 const float LAMP_WOBBLE = 7.0;                        // metres of sideways drift per unit of surface slope
 const float STAND_COLUMN_GAIN = 0.55;                 // standing lanterns, against the carried one
 const float SHIMMER = 0.07;
+// Water, not enamel: the mirrored sky at half its saturation over a green-brown depth that darkens toward the middle.
+const float SKY_SAT = 0.5;
+const vec3 DEPTH_TINT = vec3(1.2, 1.1, 0.55);         // by day the water fill turns green-brown (luma about 1)
+const float CENTRE_DARK = 0.55;                       // share lost at the middle
 
 // The clock of what this pass adds: held still under reduced motion.
 float liveTime() { return uTime * (1.0 - uCalm); }
@@ -123,12 +127,12 @@ vec3 lampColumns(vec2 p, vec2 slope) {
     float dist = length(to);
     vec2 dir = to / max(dist, 1e-3);
     vec2 q = p - cam + slope * LAMP_WOBBLE;
-    float along = dot(q, dir) - dist;
+    float along = dot(q, dir) - dist * max(uCamPos.y, 0.1) / (max(uCamPos.y, 0.1) + max(l.y, 0.0));
     if (along < LAMP_COLUMN_SPAN.x || along > LAMP_COLUMN_SPAN.y) continue;
     float across = q.x * dir.y - q.y * dir.x;
-    float width = LAMP_COLUMN_WIDTH * (1.0 + 0.35 * abs(along));
+    float width = LAMP_COLUMN_WIDTH * (1.0 + 0.1 * abs(along));
     float column = exp(-across * across / (width * width))
-      * smoothstep(LAMP_COLUMN_SPAN.x, 0.0, along) * (1.0 - smoothstep(0.3, LAMP_COLUMN_SPAN.y, along));
+      * smoothstep(LAMP_COLUMN_SPAN.x, 0.0, along) * (1.0 - smoothstep(0.0, LAMP_COLUMN_SPAN.y, along));
     float dashes = 0.3 + 0.7 * smoothstep(0.3, 0.8, valueNoise(vec2(along * 7.0 - t * 0.9, across * 6.0 + float(i) * 3.1)));
     acc += uLampColor * l.w * (i == 0 ? 1.0 : STAND_COLUMN_GAIN) * column * dashes;
   }
@@ -174,13 +178,18 @@ void main() {
   vec3 refl = reflect(view, n);
 
   vec3 sky = mix(uSkyHorizon, uSkyTop, pow(sat(refl.y / 0.5), 0.55));
+  sky = mix(vec3(luma(sky)), sky, SKY_SAT);
+  // Fresnel: by day the grazing far water takes the sky and the near water shows its depth; the night keeps a softer curve.
+  float grazing = 1.0 - sat(-view.y);
+  float fresnel = mix(0.4 + 0.6 * pow(grazing, 3.0), 0.08 + 2.2 * pow(grazing, 5.0), uDay.x);
+  float inward = mix(1.0, 1.0 - CENTRE_DARK, smoothstep(0.05, 0.85, 1.0 - rr));
   // A slow shimmer: the mirrored sky breathes in drifting patches, with a few fine glints on top.
   float ts = liveTime();
   float drift = valueNoise(p * 1.7 + vec2(ts * 0.11, -ts * 0.07));
   float glint = valueNoise(p * 11.0 + vec2(-ts * 0.3, ts * 0.21)) * valueNoise(p * 7.0 + slope * 40.0 - ts * 0.17);
   float shimmer = 1.0 + SHIMMER * ((drift - 0.5) * 2.0 + 4.0 * smoothstep(0.45, 0.8, glint));
-  vec3 col = DEEP + neutralise(sky) * mix(SKY_MIRROR, ROAM_SKY_MIRROR, uEye.z) * mix(1.0, DAY_MIRROR, uDay.x) * (0.4 + 0.6 * pow(1.0 - sat(-view.y), 3.0)) * shimmer
-    + neutralise(uAmbient) * ROAM_WATER_FILL * uEye.z
+  vec3 col = DEEP * inward + neutralise(sky) * inward * mix(SKY_MIRROR, ROAM_SKY_MIRROR, uEye.z) * mix(1.0, DAY_MIRROR, uDay.x) * fresnel * shimmer
+    + mix(neutralise(uAmbient), luma(uAmbient) * DEPTH_TINT, uDay.x) * ROAM_WATER_FILL * uEye.z * inward
     + neutralise(uSkyHorizon) * SKY_MIRROR * (stir.z + pads.w);
 
   // The moon: a long column at its azimuth, its elevation ignored, broken into dashes by the ripples; gone by day.

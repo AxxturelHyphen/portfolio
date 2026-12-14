@@ -947,9 +947,9 @@
           "shadow": true,
           "react": false,
           "block": [
-            0.4,
-            0.41,
-            0.6
+            0.446,
+            0.453,
+            0.7
           ]
         },
         {
@@ -965,7 +965,24 @@
           "group": "D",
           "foot": "none",
           "shadow": false,
-          "react": false
+          "react": false,
+          "only": "rail"
+        },
+        {
+          "sprite": "es/armillary",
+          "x": 18.32,
+          "y": 1.11,
+          "z": 0.1,
+          "scale": 1,
+          "h": 1,
+          "hinge": -6,
+          "lean": 0,
+          "size": "medium",
+          "group": "D",
+          "foot": "none",
+          "shadow": false,
+          "react": false,
+          "only": "roam"
         },
         {
           "sprite": "es/plume-2",
@@ -1218,7 +1235,7 @@
       "ref": "sundial",
       "only": "roam",
       "x": 18.3,
-      "y": 0.9,
+      "y": 1.19,
       "z": 0.1,
       "scale": 0.8,
       "hinge": -6,
@@ -1237,10 +1254,10 @@
     {
       "type": "sundial",
       "x": 18.3,
-      "y": 0.4,
+      "y": 0.54,
       "z": 0.1,
-      "w": 0.38,
-      "h": 0.38
+      "w": 0.52,
+      "h": 0.52
     },
     {
       "type": "pond",
