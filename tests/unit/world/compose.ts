@@ -5,6 +5,7 @@ import { blendFraming, followPose, lowerMoon, moonElevation, paramsFor, PHONE_SK
 import { ITEM_DEFAULTS, type BedScene3, type Placement3 } from '../../../src/world/layout.ts';
 import { builtIn } from '../../../src/world/mode.ts';
 import { pathZ } from '../../../src/world/roam.ts';
+import { COVER_PLANTS } from '../../../src/world/cover.ts';
 import { buildGround, DRESS_KIND, DRESS_STRIDE } from '../../../src/world/ground.ts';
 import { BOARD } from '../../../src/world/signboard.ts';
 import { FIGURE } from '../../../src/world/doll.ts';
@@ -45,7 +46,7 @@ const SUBJECT: Record<BedId, readonly string[]> = {
   puerta: ['pu/pier-l', 'pu/pier-r', 'pu/leaf-l', 'pu/leaf-r'], rosaleda: ['ro/hero-a', 'sh/pot-a'], estanque: ['es/peacock'], semillero: ['boss'], gruta: [], salida: ['boss'],
 };
 
-/** Lawn pieces at least this tall (m) are plants the plan corner must not sit on; lower ones are the ground's cover. */
+/** Upright lawn pieces at least this tall (m) are plants the plan corner must not sit on; lower ones, and the flat leaves lying on the grass, are the ground's cover. */
 const LAWN_PLANT_M = 0.3;
 /** Figures on the ground that read as characters, not planting. */
 const FIGURES = new Set(['es/child', 'es/cat-black', 'es/armillary']);
@@ -132,7 +133,7 @@ export function thingsOf(): Thing[] {
   const lawn = buildGround(traceLayout.ground, traceLayout.order.map((b) => SCENES[b]), 'high', 'roam');
   for (let i = 0; i < lawn.dressCount; i++) {
     const [x, z, kind, , h] = lawn.dress.subarray(i * DRESS_STRIDE, i * DRESS_STRIDE + 5) as unknown as number[];
-    if (kind! < DRESS_KIND.cover || h! < LAWN_PLANT_M) continue;
+    if (kind! < DRESS_KIND.cover || h! < LAWN_PLANT_M || COVER_PLANTS[kind! - DRESS_KIND.cover]?.flat === true) continue;
     out.push({ what: `lawn plant x${x!.toFixed(1)} z${z!.toFixed(1)}`, bed: 'puerta', corners: quad(x!, 0, z!, h!, h!, 0.5, 0, 0, 0), kind: 'plant' });
   }
   for (const p of signsOf()) {
