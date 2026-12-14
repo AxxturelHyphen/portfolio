@@ -31,6 +31,9 @@ test('roam grotto: a kick can go wide and leaves the score as it was; the counte
   const card = page.locator('[data-gruta-title]');
   await expect(page.locator('[data-gruta-score]'), 'no counter while it reads 0').toBeHidden();
   await expect(ring, 'the first-visit hint fades the ring out').toHaveCSS('opacity', '0', { timeout: 10000 });
+  // The flytrap show (0.6 s settle and 5.5 s) ends within a frame or two of the 6 s hint, and a click during it only
+  // skips the show (27-roam-boss), so the kick waits for it.
+  await expect.poll(() => jardin.withApi((api) => api.boss()), { message: 'the flytrap show is over', timeout: 10000 }).toBe('idle');
   await game.evaluate((el) => el.setAttribute('data-kick', 'miss'));
   await ring.click();
   await expect(card, 'the miss says so').toHaveAttribute('data-on', '', { timeout: 6000 });
