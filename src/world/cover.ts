@@ -39,8 +39,8 @@ const MAKES: readonly (readonly number[])[] = [
 ];
 
 export const COVER = {
-  pathClear: 0.35, front: 0.4, wallClear: 0.5, apart: 1.25, radius: [0.4, 0.8], tries: { high: 900, low: 450 },
-  pieces: { high: [6, 11], low: [3, 5] }, emptyChance: 0.12, twin: 0.5, squash: 0.75, pathAnchor: 0.6, anchorReach: 0.5,
+  pathClear: 0.35, front: 0.4, wallClear: 0.5, apart: 1.0, radius: [0.4, 0.8], tries: { high: 900, low: 450 },
+  pieces: { high: [7, 12], low: [3, 5] }, emptyChance: 0.05, twin: 0.5, squash: 0.75, pathAnchor: 0.8, anchorReach: 0.6,
   petalReach: 0.45,
 } as const;
 

@@ -9,8 +9,10 @@ import { hash01 } from './wall.ts';
  * grid over the closed garden, kept by a fixed hash against the ground's weight there. The weight is nil off the
  * lawn: on the path, its stones and the bank kerb (PATH.clear from the centre line, the grotto's spur too), in the pond
  * and on its rim, in puddles, inside the walls' feet and piers, in solid props' boxes; it is thin in the soil beds north
- * of the path and toward the front kerb, full on the foreground lawn south of the path. The same hash decides every
- * tier, so a lower tier keeps a subset. Pure, load time only.
+ * of the path and toward the front kerb. It gathers where a gardener's lawn grows thick: along the path edges, at the
+ * walls' feet and round solid props, and stays sparse on the open lawn between them, so the grass reads as clumps
+ * against edges, not an even sprinkle. The same hash decides every tier, so a lower tier keeps a subset. Pure, load time
+ * only.
  */
 
 /** Floats per tuft: x, z, and the cell's index (the seed of its blades). */
@@ -31,6 +33,11 @@ const FRONT = { z: [5.8, 7.4], keep: 0.25 } as const;
  * them where it reaches `full`, leaving `bare` of them between, so the grass reads as patches of a lawn, not a sprinkle.
  */
 const DRIFT = { m: 1.7, from: 0.34, full: 0.6, bare: 0.05 } as const;
+/**
+ * Where the nap gathers: within `path` (m from the centre line, full to faded), `wall` (m off a wall face) and `prop`
+ * (m round a prop's box) it grows full; on the open lawn only `open` of the drift's weight is left.
+ */
+const GATHER = { path: [1.5, 2.3], wall: [0.5, 1.4], prop: 0.45, open: 0.3 } as const;
 /** A prop's box grows by this much (m) on every side. */
 const PROP_MARGIN = 0.06;
 /** The share of the tufts each tier keeps: the low tier about a third, in the same draw. */
@@ -42,9 +49,9 @@ function smooth(a: number, b: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
-function inBox(boxes: Float32Array, x: number, z: number): boolean {
+function inBox(boxes: Float32Array, x: number, z: number, m = PROP_MARGIN): boolean {
   for (let i = 0; i + 4 <= boxes.length; i += 4) {
-    if (x > boxes[i]! - PROP_MARGIN && x < boxes[i + 2]! + PROP_MARGIN && z > boxes[i + 1]! - PROP_MARGIN && z < boxes[i + 3]! + PROP_MARGIN) return true;
+    if (x > boxes[i]! - m && x < boxes[i + 2]! + m && z > boxes[i + 1]! - m && z < boxes[i + 3]! + m) return true;
   }
   return false;
 }
@@ -69,10 +76,13 @@ function grassWeight(g: GroundData, props: Float32Array, x: number, z: number): 
   if (!clearOf(g, x, z) || inBox(props, x, z)) return 0;
   const pd = Math.min(pathDistance(g.path.points, x, z), pathDistance(g.path.spur, x, z));
   if (pd <= PATH_CLEAR.clear) return 0;
-  const soil = 1 - (1 - SOIL.keep) * smooth(SOIL.z[0], SOIL.z[1], z);
+  const e = g.enclosure;
+  const wall = 1 - smooth(GATHER.wall[0], GATHER.wall[1], Math.min(z - g.wall.z, x - e.x[0], e.x[1] - x));
+  const gather = Math.max(1 - smooth(GATHER.path[0], GATHER.path[1], pd), wall, inBox(props, x, z, GATHER.prop) ? 1 : 0);
+  const soil = 1 - (1 - SOIL.keep) * smooth(SOIL.z[0], SOIL.z[1], z) * (1 - wall);
   const front = 1 - (1 - FRONT.keep) * smooth(FRONT.z[0], FRONT.z[1], z);
   const patch = DRIFT.bare + (1 - DRIFT.bare) * smooth(DRIFT.from, DRIFT.full, drift(x, z));
-  return smooth(PATH_CLEAR.clear, PATH_CLEAR.full, pd) * soil * front * patch;
+  return smooth(PATH_CLEAR.clear, PATH_CLEAR.full, pd) * soil * front * Math.max(gather * (0.35 + 0.65 * patch), GATHER.open * patch);
 }
 
 /** The tufts of the closed garden for a tier, TUFT floats each; `props` are the solid props' boxes (x0, z0, x1, z1). */

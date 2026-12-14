@@ -36,6 +36,14 @@ const float ROAM_NEAR_DIM = 0.55;
 const float ROAM_FILL_LIT = 10.0;
 const float PATCH_SCALE = 0.45;                       // fbm frequency per metre
 const float PATCH_CONTRAST = 0.25;
+// Painted earth: brush strokes (along, across per metre) laid two ways in patches, and darker blotches of deep
+// soil (fbm frequency, threshold, value) where the beds and plants keep it damp, so the dirt reads drawn, not bare.
+const vec2 STROKE = vec2(1.6, 9.0);
+const float STROKE_CONTRAST = 0.3;
+const vec3 DEEP = vec3(0.9, 0.56, 0.62);
+// Under real slabs the joints are soil and moss, not a black gap: the noise scale that shares them out.
+const float JOINT_SCALE = 5.0;
+const float MIRROR_CHROMA = 0.25;                     // a puddle keeps this share of the sky's hue: wet earth, never a violet stain
 uniform float uWallZ;                                 // content/garden.json ground.wall.z
 uniform vec4 uEnclose;                                // free roam: the closed garden x0, z0, x1, z1; x1 < x0 on the rail
 uniform float uMarch;                                 // the relief march through the slabs: 1, or 0 on the low tier
@@ -67,7 +75,7 @@ const float SLAB_BEVEL = 0.022;                       // their soft rounded rim 
 const int RELIEF_STEPS = 6;                           // parallax march through the slabs
 const float RELIEF_REACH = 0.3;                       // how far past the slabs the march still runs (m)
 const float CUT_SHADE = 0.6;                          // a slab's cut face against its top
-const float MORTAR_DARK = 0.65;                       // under real slabs: the joints stay dark in a lantern's pool
+const float MORTAR_DARK = 0.3;                        // under real slabs: the joints stay darker in a lantern's pool
 const float PITCH = 0.012;                            // line screen on the ground: 12 mm
 const float LINE_CONTRAST = 0.22;
 const float GLINT_AZ = 0.1047;                        // 6 degrees
@@ -175,6 +183,12 @@ void main() {
   float pebble = smoothstep(0.22, 0.1, clod.x + 0.08 * valueNoise(p * 40.0)) * step(0.88, hash12(clod.zw));
   base *= (0.72 + 0.56 * grain) * (0.85 + 0.3 * valueNoise(p * 23.0)) * (1.0 + 0.5 * pebble) * mix(1.0, mix(0.32, ROAM_NEAR_DIM, uEye.z), sat((z + 1.0) / 4.5));
   base *= mix(0.45, 1.0, smoothstep(uWallZ, uWallZ + WALL_FADE, z + 0.08 * valueNoise(p * 7.0)));
+  vec2 sp0 = p * STROKE;
+  vec2 sp1 = mat2(0.8, 0.6, -0.6, 0.8) * p * STROKE;
+  float stroke = mix(valueNoise(sp0), valueNoise(sp1 + 5.0), smoothstep(0.4, 0.6, valueNoise(p * 0.6 + 31.0)));
+  // Strokes fade out before they shrink under a pixel, so far ground never shimmers.
+  float strokeOn = STROKE_CONTRAST * sat(1.5 - 2.0 * length(fwidth(sp0)));
+  base *= (1.0 + strokeOn * (stroke - 0.5)) * mix(1.0, DEEP.z, smoothstep(DEEP.y - 0.1, DEEP.y + 0.1, fbm3(p * DEEP.x + 41.0)));
   vec2 wallGap = min(p - uEnclose.xy, uEnclose.zw - p);
   base *= 1.0 - WALL_AO.x * step(uEnclose.x, uEnclose.z) * (1.0 - smoothstep(0.0, WALL_AO.y, min(wallGap.x, wallGap.y)));
   vec3 n = vec3(0.0, 1.0, 0.0);
@@ -211,6 +225,7 @@ void main() {
     vec3 sn = normalize(vec3(nm.x * 0.6 + bevel.x, 1.0, nm.y * 0.6 + bevel.y));
     float joint = mix(1.0 - stoneMask, 1.0, uSlabSolid);
     vec3 jointCol = mix(base * mix(0.45, 0.25, uRelief), GRASS * 0.5, smoothstep(0.45, 0.75, grain));
+    jointCol = mix(jointCol, mix(SOIL * (0.6 + 0.3 * grain), MOSS_SHADE * 0.7, smoothstep(0.5, 0.75, fbm3(p * JOINT_SCALE + 7.0))), uSlabSolid);
     base = mix(base, mix(stone, jointCol, joint), onPath);
     n = normalize(mix(n, sn, stoneMask * (1.0 - uSlabSolid)));
   }
@@ -267,7 +282,8 @@ void main() {
     float ring = cos(rr * 26.0 - uTime * 4.0) * exp(-rr * 3.0) * smoothstep(1.0, 0.15, rr);
     vec3 wn = normalize(vec3(normalize(toC + 1e-4) * ring * 0.05 + (vec2(valueNoise(p * 9.0 + uTime * 0.3), valueNoise(p * 9.0 - uTime * 0.3)) - 0.5) * 0.04, 1.0).xzy);
     vec3 refl = reflect(view, wn);
-    vec3 mirror = col * 0.55 + skyColour(refl.y) * 0.1;
+    vec3 sky = skyColour(refl.y);
+    vec3 mirror = col * 0.55 + mix(vec3(luma(sky)), sky, MIRROR_CHROMA) * 0.1;
     // The moon streak: a moon-wide band at the moon's azimuth, broken by the ripples (elevation ignored on purpose).
     float dAz = atan(refl.x, -refl.z) - atan(uMoonBack.x, -uMoonBack.z);
     float near = step(abs(atan(view.x, -view.z) - atan(uMoonBack.x, -uMoonBack.z)), GLINT_AZ);

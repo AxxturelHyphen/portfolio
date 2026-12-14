@@ -4,7 +4,7 @@ import { grassInto } from '../../../src/gl/grass.ts';
 import { SolidBuilder } from '../../../src/gl/masonry.ts';
 import { THICK } from '../../../src/world/enclosure.ts';
 import { grassTufts, PATH_CLEAR, TUFT, TUFT_SPREAD } from '../../../src/world/grass.ts';
-import { pathDistance } from '../../../src/world/groundplan.ts';
+import { pathDistance, pathZAt } from '../../../src/world/groundplan.ts';
 import type { BedScene3 } from '../../../src/world/layout.ts';
 import { propBlocks } from '../../../src/world/occluders.ts';
 import { traceLayout } from './rig.trace.ts';
@@ -17,7 +17,7 @@ import salida from '../../../content/beds/salida.json' with { type: 'json' };
 
 // The lawn's nap of grass (world/grass.ts, gl/grass.ts): no tuft on the path or its stones, in the pond or on its rim,
 // in a solid prop or outside the walls; the low tier keeps about a third of the high tier's tufts, and the high tier's
-// blades stay inside the triangle budget.
+// blades stay inside the triangle budget; the nap gathers at the path edge rather than sprinkling the open lawn.
 
 const ground = traceLayout.ground;
 const scenes = { puerta, rosaleda, estanque, semillero, gruta, salida } as unknown as Record<BedId, BedScene3>;
@@ -49,6 +49,21 @@ test('grass stands only on the lawn, a third of it on the low tier, inside the t
   const b = new SolidBuilder();
   grassInto(b, high);
   const triangles = b.geometry().getIndex()!.count / 3;
-  expect(triangles).toBeGreaterThan(22_000);
+  expect(triangles).toBeGreaterThan(14_000);
   expect(triangles).toBeLessThan(32_000);
+});
+
+test('the nap gathers along the path edge and thins on the open lawn', () => {
+  const high = grassTufts(ground, props, 'high');
+  let edge = 0;
+  let open = 0;
+  for (let t = 0; t < high.length; t += TUFT) {
+    const x = high[t]!;
+    const z = high[t + 1]!;
+    if (z < pathZAt(ground.path.points, x)) continue;
+    const pd = pathDistance(ground.path.points, x, z);
+    if (pd > 1.2 && pd < 1.5) edge++;
+    else if (pd > 2.6 && pd < 2.9) open++;
+  }
+  expect(edge).toBeGreaterThan(open * 2);
 });
