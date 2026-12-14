@@ -11,6 +11,7 @@ import { APPROACH_FIT, FOLLOW, FOLLOW_FRAMINGS, NEAR_FRAMINGS, springStep, type 
 import { terrainY } from '../core/terrain.ts';
 import type { BedId } from '../types.ts';
 import { DEG, type EnclosureData } from './layout.ts';
+import { catLeash, type Leash } from './pet.leash.ts';
 import type { RigPose } from './rail.ts';
 
 /**
@@ -77,7 +78,9 @@ export interface BedFraming { readonly dx: number; readonly dist: number; readon
  * rule of tests/unit/world/compose.spec.ts: on a phone the default view holds the bed's subject whole, every sign,
  * slot, prop and creature either whole or wholly out of frame, no plant under the plan corner and the figure at least
  * 13 percent of the height (La Puerta's gates stand too near the west end wall to pull back for); on landscape only the Salida moves, so the coral tree's crown
- * stands whole under the top tags. The grotto has its own camera.
+ * stands whole under the top tags. The grotto has its own camera. While the cat is tied to the visitor (world/pet.leash.ts)
+ * the follower drops the x offset: the cat trails a step or two behind and to one side (pet.follow.ts), which a phone
+ * frame holds only with the visitor in the middle, so its button is always on screen.
  */
 export const BED_FRAMINGS: Readonly<Record<'phone' | 'landscape', Partial<Record<BedId, BedFraming>>>> = {
   phone: {
@@ -315,11 +318,13 @@ export function lowerMoon(f: Framing, p: Readonly<RigPose>, lim: ViewLimits, w: 
   f.moonAt = Math.max(f.moonAt, Math.min(floor, (1 - Math.tan(wall - f.pitch) / t) / 2));
 }
 
-export function createFollower(lim: ViewLimits, orbit: OrbitView = REST): Follower {
+export function createFollower(lim: ViewLimits, orbit: OrbitView = REST, leash: Leash = catLeash): Follower {
   const framing: Framing = { up: 0, back: 0, pitch: 0, fov: 0, aspect: 16 / 9, moonAt: 0, dx: 0 };
   const pose: RigPose = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, fov: 0 };
   const fx: SpringState = { x: 0, v: 0 };
   const fz: SpringState = { x: 0, v: 0 };
+  /** The share of the bed's x offset kept: 1 free, 0 while the cat is tied. */
+  const offset: SpringState = { x: 1, v: 0 };
   const walk = blankParams();
   const near = blankParams();
   const mix = blankParams();
@@ -335,6 +340,7 @@ export function createFollower(lim: ViewLimits, orbit: OrbitView = REST): Follow
     paramsFor(aspect, false, walk, x);
     paramsFor(aspect, true, near, x);
     blendFraming(aspect, k, walk, near, mix, framing);
+    framing.dx *= offset.x;
   }
 
   reframe(0, 0);
@@ -353,10 +359,13 @@ export function createFollower(lim: ViewLimits, orbit: OrbitView = REST): Follow
         fz.x = z;
         fx.v = 0;
         fz.v = 0;
+        offset.x = leash.on ? 0 : 1;
+        offset.v = 0;
         first = false;
       } else {
         springStep(fx, x, omega, dt);
         springStep(fz, z, omega, dt);
+        springStep(offset, leash.on ? 0 : 1, omega, dt);
       }
       kNow = k;
       reframe(fx.x, k);
