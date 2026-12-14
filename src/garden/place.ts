@@ -5,6 +5,7 @@ import { terrainField, terrainRect } from '../core/terrain.ts';
 import { linearHex } from '../gl/colour.ts';
 import { sundialDisc } from '../gl/dial.ts';
 import { grottoSolids } from '../gl/grotto.ts';
+import { grottoShaft, shaftOn } from '../gl/grotto.shaft.ts';
 import { grassInto } from '../gl/grass.ts';
 import { createIronGate } from '../gl/irongate.ts';
 import { SolidBuilder, solidMesh } from '../gl/masonry.ts';
@@ -17,7 +18,7 @@ import { createChalkDrive, type ChalkDeps } from './chalk.drive.ts';
 import { setMoon, SHADOW_LAYER, sharedUniforms, type PlaceLight } from '../gl/lights.ts';
 import { MAX_PADS, MAX_REFLECTORS, type PondPad, type PondRect, type PondReflector } from '../gl/pond.ts';
 import type { BedId, Tier } from '../types.ts';
-import type { DayPalette, Rgb } from '../world/daytime.ts';
+import { mixLight, NIGHT, type DayPalette, type Rgb } from '../world/daytime.ts';
 import type { SignAnchor } from '../ui/signposts.ts';
 import { enclosureRuns, masonryOf, STONES } from '../world/enclosure.ts';
 import { pathSlabs } from '../world/slabs.ts';
@@ -124,6 +125,8 @@ export function createPlaceLighting(mode: WorldMode): PlaceLighting {
     });
   }
   const u = sharedUniforms;
+  const cave = mode === 'roam' ? parsed.get('gruta') : undefined;
+  let inCave = 0;
   let goal = parsed.get('rosaleda') as LinearLight;
   let atBed = false;
   let held: number | null = null;
@@ -149,9 +152,14 @@ export function createPlaceLighting(mode: WorldMode): PlaceLighting {
       own.skyHorizon.lerp(goal.skyHorizon, k);
       own.ambient.lerp(goal.ambient, k);
       own.shadow.lerp(goal.shadow, k);
+      under(u.uSkyTop.value, own.skyTop, day.skyTop, day.place);
+      under(u.uSkyHorizon.value, own.skyHorizon, day.skyHorizon, day.place);
+      // The grotto has no sky of its own: in it the light eases to the night's (its shaft lights it at every hour),
+      // while the sky through its opening keeps the hour.
+      inCave += ((goal === cave ? 1 : 0) - inCave) * k;
+      if (inCave > 1e-3) mixLight(day, NIGHT, inCave);
+      shaftOn(inCave);
       const w = day.place;
-      under(u.uSkyTop.value, own.skyTop, day.skyTop, w);
-      under(u.uSkyHorizon.value, own.skyHorizon, day.skyHorizon, w);
       under(u.uAmbient.value, own.ambient, day.ambient, w);
       under(u.uShadowColor.value, own.shadow, day.shadow, w);
       u.uBounce.value.copy(own.ambient).multiplyScalar(BOUNCE_OF_AMBIENT);
@@ -289,6 +297,7 @@ export function prepareGl(gfx: GlGfx, g: WorldLayout, scenes: Readonly<Record<Be
     stones.layers.enable(SHADOW_LAYER);
     head(stones);
     gfx.scene.add(solidMesh(back, solidMaterial(), WALL_ORDER), stones);
+    gfx.scene.add(grottoShaft(CHALK_ORDER + 1));
     const disc = sundialDisc(scenes.estanque, GROUND_STONE_ORDER + 1);
     if (disc !== null) gfx.scene.add(disc);
     void garden.ready.then(() => bindSolidTiles(garden.sharedAtlas()));

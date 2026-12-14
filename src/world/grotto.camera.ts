@@ -31,7 +31,7 @@ export const GROTTO_EYE = {
    * On a phone the view turns toward the chamber's middle (the Coupé) as far as keeps the visitor `margin` degrees
    * inside the frame's edge, so the car shows whole and nothing stands cut at the edges.
    */
-  middle: { x: 33.5, z: -11.75 }, marginDeg: 7,
+  middle: { x: 33.5, z: -11.75 }, marginDeg: 9,
   /** The look point follows the visitor on a critically damped spring (s). */
   tauS: 0.15,
 } as const;

@@ -27,12 +27,20 @@ export const GROTTO = {
   enter: -6.8,
   leave: -6.2,
   /**
-   * The goal of the grotto's game (behaviours/gruta.ts): a knee-high stone arch the seed-ball rolls through, in front of
-   * the Coupé under the chalked "click the ring", its gap turned to the mouth. Its centre, the lane's heading (radians:
-   * the ball rolls along cos, -sin in x, z; here away from the lens, a little left) and the half gap between its posts.
+   * The goal of the grotto's game (behaviours/gruta.ts): a knee-high gate of two standing stones the seed-ball rolls
+   * between, in front of the Coupé under the chalked "click the ring", its gap turned to the mouth. Its centre, the
+   * lane's heading (radians: the ball rolls along cos, -sin in x, z; here away from the lens, a little left) and the
+   * half gap between its posts.
    * The lane runs in depth, mid chamber, so the whole game stays in a phone's narrow view from the mouth or the stand.
    */
   arch: { x: 33.2, z: -11.2, yaw: 1.75, half: 0.26 },
+  /**
+   * The chamber's one light, whatever the hour: an opening high in the back of the dome (its azimuth and elevation u, v
+   * on the dome's grid, as gl/grotto.ts lays the shell, and its half size there) lets a slanted shaft down onto the floor
+   * before the Coupé: from `top` (the opening, out in the shell's rock) to `foot` on the floor, its radius there and at
+   * the foot (m). solid.frag.glsl SHAFT mirrors top, foot and r.
+   */
+  shaft: { u: 0.5, v: 0.5, du: 0.034, dv: 0.09, top: [33.5, 2.45, -12.2], foot: [33.15, 0, -10.75], r: [0.3, 1.0] },
 } as const;
 
 /** The arch's posts' centres (x, z), either side of the lane, each a post's radius outside the gap. */
@@ -115,27 +123,40 @@ function floorRocks(out: Rock[], low: boolean, seed: number): void {
     const s = 0.05 + rand() * 0.05;
     out.push({ kind: 'boulder', x: p.x + Math.cos(a) * (p.r + s * 0.4), y: s * 0.3, z: p.z + Math.sin(a) * (p.r * 0.8 + s * 0.4), sx: s, sy: s * 0.7, sz: s, yaw: rand() * 6 });
   }
-}
-
-/** The game's arch: two posts of two stones each and a long lintel stone across them, square to the lane. */
-function archRocks(out: Rock[]): void {
-  const { yaw, half } = GROTTO.arch;
-  ARCH_POSTS.forEach(([x, z], i) => {
-    out.push({ kind: 'boulder', x, y: 0.1, z, sx: POST_R + 0.02, sy: 0.13, sz: POST_R + 0.02, yaw: yaw + i });
-    out.push({ kind: 'boulder', x, y: 0.32, z, sx: POST_R, sy: 0.12, sz: POST_R, yaw: yaw + i + 2 });
-  });
+  // Scree fallen from the walls, strewn round the open floor short of the dome's foot, clear of the game's goal.
   const a = GROTTO.arch;
-  out.push({ kind: 'boulder', x: a.x, y: 0.5, z: a.z, sx: half + POST_R * 2, sy: 0.1, sz: 0.13, yaw: yaw - Math.PI / 2 });
+  for (let i = 0; i < (low ? SCREE >> 2 : SCREE); i++) {
+    const phi = Math.PI * (0.35 + 1.3 * rand());
+    const k = 0.6 + 0.2 * rand();
+    const s = 0.03 + rand() * 0.06;
+    const x = DOME.x + DOME.rx * k * Math.sin(phi);
+    const z = DOME.z + DOME.rz * k * Math.cos(phi);
+    if (Math.hypot(x - a.x, z - a.z) > 1) stone(x, z, s);
+  }
+}
+const SCREE = 28;
+
+/**
+ * The game's goal: two standing stones of two pieces each either side of the lane. No lintel: seen from the mouth a
+ * stone across them read as a black slab on legs.
+ */
+function archRocks(out: Rock[]): void {
+  ARCH_POSTS.forEach(([x, z], i) => {
+    const yaw = GROTTO.arch.yaw + i;
+    out.push({ kind: 'boulder', x, y: 0.12, z, sx: POST_R + 0.03, sy: 0.15, sz: POST_R + 0.02, yaw });
+    out.push({ kind: 'boulder', x, y: 0.38, z, sx: POST_R, sy: 0.15, sz: POST_R * 0.9, yaw: yaw + 2 });
+  });
 }
 
 /**
  * Stalactites: root (x, z), the length that shows under the dome and the radius there, from a few long ones cutting in
- * from the top of the frame to slivers, clear of the visitor's head over the chamber. The low tier keeps the first half.
+ * from the top of the frame to slivers, clear of the visitor's head over the chamber and of the opening (their roots
+ * would show through it). The low tier keeps the first half.
  */
 const STALACTITES: readonly (readonly [number, number, number, number])[] = [
   [32, -7.4, 1.2, 0.2], [35.1, -7.6, 1.1, 0.18], [34.6, -8, 0.75, 0.13], [31.2, -11, 0.55, 0.12], [33, -10.6, 0.55, 0.1],
   [36, -10.8, 0.4, 0.1], [34.9, -12.2, 0.45, 0.1], [32.4, -8, 0.5, 0.09], [34.2, -10.9, 0.35, 0.07], [30.8, -8.4, 0.4, 0.08],
-  [33.6, -12.3, 0.3, 0.07], [32.6, -12, 0.22, 0.05], [36.3, -8.6, 0.3, 0.06], [33.9, -9.6, 0.2, 0.05],
+  [36.3, -8.6, 0.3, 0.06], [33.9, -9.6, 0.2, 0.05],
 ];
 /**
  * Each stalactite runs on this far up behind the shell, so its root never floats under a mass pushed out over it, but

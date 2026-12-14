@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createPalette, NIGHT, paletteAt, wrapHour, type DayPalette } from '../../../src/world/daytime.ts';
+import { createPalette, mixLight, NIGHT, paletteAt, wrapHour, type DayPalette } from '../../../src/world/daytime.ts';
 import { linearHex } from '../../../src/gl/colour.ts';
 import { DAY } from '../../../src/core/motion.ts';
 import { Vector3 } from 'three';
@@ -119,4 +119,13 @@ test('dusk is its own moment: an afterglow, no moon yet, the lanterns half up, a
     expect(g, `sky top at ${h}`).toBeGreaterThan(r);
     expect(b, `sky top at ${h}`).toBeGreaterThan(g);
   }
+});
+
+test('a room with no sky of its own takes the night light at noon and leaves the sky to the hour', () => {
+  const noon = paletteAt(13, createPalette());
+  const sky = [...noon.skyTop, ...noon.skyHorizon, noon.nightSky, noon.sunDisc];
+  mixLight(noon, NIGHT, 1);
+  for (const f of ['ambient', 'key', 'rim', 'shadow'] as const) noon[f].forEach((v, i) => expect(v, f).toBeCloseTo(NIGHT[f][i]!, 6));
+  for (const f of ['place', 'day', 'shadowSide', 'lampPool'] as const) expect(noon[f], f).toBeCloseTo(NIGHT[f], 6);
+  expect([...noon.skyTop, ...noon.skyHorizon, noon.nightSky, noon.sunDisc]).toEqual(sky);
 });

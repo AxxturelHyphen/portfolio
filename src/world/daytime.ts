@@ -220,6 +220,22 @@ function blend3(out: Rgb, a: Rgb, b: Rgb, k: number): void {
 const RGB_FIELDS = ['skyTop', 'skyHorizon', 'ambient', 'bounce', 'shadow', 'haze', 'key', 'keyDir', 'rim'] as const;
 const NUM_FIELDS = ['hazeDensity', 'place', 'day', 'shadowSide', 'lampPool', 'invite', 'fireflies', 'nightSky', 'glow', 'sunDisc', 'sunAz', 'sunEl'] as const;
 
+/** The palette's light, never its sky: a room with no sky of its own (the grotto) mixes this toward another hour's. */
+const LIGHT_RGB = ['ambient', 'bounce', 'shadow', 'haze', 'key', 'keyDir', 'rim'] as const;
+const LIGHT_NUM = ['hazeDensity', 'place', 'day', 'shadowSide', 'lampPool', 'invite', 'fireflies'] as const;
+
+/** Mixes the light of `out` toward that of `to` by k, leaving the sky as it is. No allocation. */
+export function mixLight(out: DayPalette, to: DayPalette, k: number): void {
+  for (let f = 0; f < LIGHT_RGB.length; f++) {
+    const name = LIGHT_RGB[f]!;
+    blend3(out[name], out[name], to[name], k);
+  }
+  for (let f = 0; f < LIGHT_NUM.length; f++) {
+    const name = LIGHT_NUM[f]!;
+    out[name] += (to[name] - out[name]) * k;
+  }
+}
+
 /** A fresh palette to write into (load time). */
 export function createPalette(): DayPalette {
   const p = { ...NIGHT };

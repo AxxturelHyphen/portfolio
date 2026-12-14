@@ -83,14 +83,57 @@ const vec2 GRAZE = vec2(0.05, 0.3);
 const float GRAZE_INK = 0.35;
 // The grotto's rock, drawn by hand: every facet its own tone of the stone (a cut-paper facet), thin darker strata
 // running level through the rock, and pencil hatching laid across the faces where the lantern does not reach.
-const float ROCK_DETAIL = 0.5;         // the share of the photo's own contrast kept
-const vec2 FACET_TONE = vec2(0.8, 1.16);
+const float ROCK_DETAIL = 0.7;         // the share of the photo's own contrast kept
+const float ROCK_HUE = 0.1;            // the share of the photo's own hue kept: the paint's tint sets the rock's colour
+const vec2 FACET_TONE = vec2(0.9, 1.08);
 const float STRATA_M = 0.42;          // height of one stratum
-const float STRATA_INK = 0.4;
+const float STRATA_INK = 0.55;
 const float STRATA_LINE = 0.08;       // the line's share of a stratum
 const float HATCH_PER_M = 7.0;
 const float HATCH_INK = 0.14;
 const vec2 HATCH_DARK = vec2(0.012, 0.07);   // lit luma under which the hatching is full and over which it is gone
+// The grotto's one source, the same at every hour (world/grotto.ts GROTTO.shaft and the Coupé's place in
+// content/beds/gruta.json, mirrored here): the shaft from the opening high in the back of the dome, pooled on the floor
+// before the Coupé with a ragged rim, and the pool's bounce on the chamber round it, falling off into the dark. Water
+// seeps down the walls in runnels and lies in patches on the floor: there the shaft and the lantern glint toward the
+// eye. The Coupé and the visitor sit on the floor in a soft shade of their own.
+const vec3 SHAFT_TOP = vec3(33.5, 2.45, -12.2);
+const vec3 SHAFT_FOOT = vec3(33.15, 0.0, -10.75);
+const vec2 SHAFT_R = vec2(0.3, 1.0);
+const vec3 SHAFT_LIGHT = vec3(0.8, 0.74, 0.6);
+const vec3 SHAFT_BOUNCE = vec3(0.95, 0.8, 0.6);
+const float BOUNCE_REACH = 3.0;
+const float WET_SPEC = 28.0;
+const vec2 WET_GLINT = vec2(0.14, 0.1);   // the shaft's glint, the lantern's (share of its colour)
+const vec4 CAR_FOOT = vec4(33.5, -11.75, 1.5, 0.34);   // centre x, z, half length, half depth (m)
+const vec2 DOLL_FOOT = vec2(0.24, 0.18);
+const vec2 FOOT_DARK = vec2(0.55, 0.5);   // under the Coupé, under the visitor
+vec3 shaftLight(vec3 p, vec3 n, out float reach) {
+  vec3 axis = SHAFT_FOOT - SHAFT_TOP;
+  float len = length(axis);
+  axis /= len;
+  float t = dot(p - SHAFT_TOP, axis) / len;
+  float d = length(p - SHAFT_TOP - axis * len * t) / mix(SHAFT_R.x, SHAFT_R.y, sat(t));
+  float inside = (1.0 - smoothstep(0.65, 1.05, d + 0.35 * (valueNoise(p.xz * 4.0 + p.y) - 0.5))) * step(0.0, t);
+  vec3 toPool = SHAFT_FOOT + vec3(0.0, 0.3, 0.0) - p;
+  reach = 1.0 / (1.0 + dot(toPool, toPool) / (BOUNCE_REACH * BOUNCE_REACH));
+  return SHAFT_LIGHT * inside * wrapLight(dot(n, -axis), 0.1) + SHAFT_BOUNCE * reach * wrapLight(dot(n, normalize(toPool)), 0.4);
+}
+vec3 wetGlint(vec3 p, vec3 n, vec3 v, float run, float reach) {
+  float side = 1.0 - smoothstep(0.6, 0.9, abs(n.y));
+  float wet = mix(smoothstep(0.66, 0.85, valueNoise(p.xz * 1.3)), smoothstep(0.55, 0.75, valueNoise(vec2(run * 7.0, p.y * 0.6))), side);
+  vec3 l = uLamp[0].xyz - p;
+  float lamp = max(uLamp[0].w, 0.0) * uDay.y * sat(1.0 - dot(l, l) / 9.0);
+  float shaft = pow(sat(dot(reflect(-normalize(SHAFT_TOP - p), n), v)), WET_SPEC) * reach;
+  float flame = pow(sat(dot(reflect(-normalize(l), n), v)), WET_SPEC) * lamp;
+  return wet * (SHAFT_LIGHT * WET_GLINT.x * shaft + uLampColor * WET_GLINT.y * flame);
+}
+float footShade(vec3 p) {
+  vec2 c = (p.xz - CAR_FOOT.xy) / CAR_FOOT.zw;
+  vec2 d = (p.xz - uVisitor) / DOLL_FOOT;
+  float low = 1.0 - smoothstep(0.08, 0.3, p.y);
+  return 1.0 - low * (FOOT_DARK.x * exp(-2.0 * dot(c, c)) + FOOT_DARK.y * exp(-2.0 * dot(d, d)));
+}
 // A path slab (vLook.w 2): its tile calmed to fine grain, and the lanterns on its own value, desaturated and rolled off,
 // so the tops read as the pale flagstones the ground painted, the brightest ground under the lantern.
 const float PATH_DETAIL = 0.45;
@@ -163,7 +206,7 @@ float facetTone(vec3 p) {
   return mix(tone, 1.0, smoothstep(0.8, 0.95, abs(g.y)));
 }
 float strata(vec3 p, float side) {
-  float y = p.y / STRATA_M + 0.18 * sin(p.x * 0.9 + p.z * 0.6) + 0.08 * sin(p.x * 2.3 - p.z * 1.7);
+  float y = p.y / STRATA_M + 0.3 * sin(p.x * 0.9 + p.z * 0.6) + 0.12 * sin(p.x * 2.3 - p.z * 1.7) + 0.35 * valueNoise(p.xz * 1.7 + p.y);
   float d = abs(fract(y) - 0.5) * 2.0;
   float w = fwidth(y) * 2.0;
   return 1.0 - STRATA_INK * side * smoothstep(1.0 - STRATA_LINE - w, 1.0 - STRATA_LINE * 0.3, d);
@@ -204,7 +247,10 @@ void main() {
   // blotches calmed toward the tile's mean, a tone per facet and the strata.
   float tone = facetTone(vWorld);
   float layered = strata(vWorld, 1.0 - smoothstep(0.6, 0.9, a.y));
-  if (rock > 0.5) tex = mix(tileMean(slot), tex, ROCK_DETAIL) * tone * layered;
+  if (rock > 0.5) {
+    tex = mix(tileMean(slot), tex, ROCK_DETAIL);
+    tex = mix(vec3(luma(tex)), tex, ROCK_HUE) * tone * layered;
+  }
   if (slot == 2 && rock + path < 0.5) tex = mix(tileMean(2), tex, DRESSED_DETAIL);
   if (path > 0.5) {
     tex = mix(tileMean(slot), tex, PATH_DETAIL);
@@ -274,6 +320,12 @@ void main() {
   raked *= 1.0 - (COPE_Y.z * sq(smoothstep(COPE_Y.x, COPE_Y.y, vWorld.y))
     + PLANT_Y.z * dapple * (1.0 - smoothstep(plantTop - 0.4, plantTop, vWorld.y)));
   vec3 rim = uRimColor * sq(max(dot(n, uMoonBack), 0.0)) * 2.0;
+  // The grotto's rock takes the shaft, never the sky's key: a cave is as dim at noon as at night.
+  float reach = 0.0;
+  vec3 shaft = vec3(0.0);
+  if (rock > 0.5) shaft = shaftLight(vWorld, n, reach);
+  key *= 1.0 - rock;
+  rim *= 1.0 - rock;
   vec3 dw = uLamp[0].xyz - vWorld;
   vec3 hand = handLights(vWorld, n) + lampLights(vWorld, n) + inviteLights(vWorld, n)
     + uLampColor * uDay.y * wall * max(uLamp[0].w, 0.0) * WASH.x * sq(sat(1.0 - dot(dw, dw) / (WASH.y * WASH.y))) * wrapLight(dot(n, normalize(dw)), 0.2);
@@ -283,15 +335,15 @@ void main() {
     l = mix(vec3(luma(l)), l, PATH_LAMP.z);
     handLit = l / (1.0 + luma(l) / PATH_LAMP.y);
   }
-  vec3 lit = paperShoulder(albedo * ((ambient + key + rim) * night + raked) + handLit + vGlow);
+  vec3 lit = paperShoulder(albedo * ((ambient + key + rim) * night + raked) + handLit + keyLit(albedo, shaft) + vGlow);
   lit *= 1.0 - FOOT_SHADE.y * uEye.z * (1.0 - smoothstep(0.0, FOOT_SHADE.x, vWorld.y));
   float edge = (1.0 - rock) * (1.0 - path) * uEye.z * smoothstep(MOON_EDGE_Y.x, MOON_EDGE_Y.y, vWorld.y) * mix(MOON_EDGE.y, 1.0, smoothstep(0.6, 0.95, normalize(vNormal).y));
   vec3 moon = neutralise(uMoonColor);
   lit += moon / max(luma(moon), 1e-3) * MOON_EDGE.x * edge;
   vec3 hatched = hatch(lit, p * metres);
-  if (rock > 0.5) lit = hatched;
-
   vec3 v = normalize(uCamPos - vWorld);
+  if (rock > 0.5) lit = hatched * footShade(vWorld) + wetGlint(vWorld, n, v, u, reach);
+
   float hazed = 1.0 - exp(-max(vDepth.x - ROAM_HAZE_START, 0.0) * uHaze.w);
   vec3 haze = neutralise(uHaze.rgb);
   float back = uFocusBack.w * smoothstep(FOCUS_BACK.x, FOCUS_BACK.y, vDepth.x - vDepth.z);

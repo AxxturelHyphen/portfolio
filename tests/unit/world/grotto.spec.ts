@@ -107,3 +107,25 @@ test('the low tier keeps the room with fewer rocks, and no stalactite reaches a 
     if (over) expect(s.y - s.sy, `${s.x},${s.z}`).toBeGreaterThan(1.3);
   }
 });
+
+test('the rock shader lights the chamber from the shaft and the Coupé where the grotto lays them', () => {
+  const frag = readFileSync(new URL('../../../src/gl/shaders/solid.frag.glsl', import.meta.url), 'utf8');
+  const vec = (name: string): number[] => (frag.match(new RegExp(`const vec[234] ${name} = vec[234]\\(([^)]*)\\)`))?.[1] ?? '').split(',').map(Number);
+  const s = GROTTO.shaft;
+  expect(vec('SHAFT_TOP')).toEqual([...s.top]);
+  expect(vec('SHAFT_FOOT')).toEqual([...s.foot]);
+  expect(vec('SHAFT_R')).toEqual([...s.r]);
+  const bed = JSON.parse(readFileSync(new URL('../../../content/beds/gruta.json', import.meta.url), 'utf8')) as { layers: { items: { sprite: string; x: number; z: number }[] }[] };
+  const car = bed.layers.flatMap((l) => l.items).find((it) => it.sprite === 'gr/car');
+  expect(vec('CAR_FOOT').slice(0, 2)).toEqual([car?.x, car?.z]);
+  // The shaft lands on the chamber's floor, under the dome, from an opening in its back.
+  expect(ceilingY(s.foot[0], s.foot[2])).toBeGreaterThan(2);
+  expect(s.top[2]).toBeLessThan(s.foot[2]);
+});
+
+test('the goal is two standing stones with the lane open between them', () => {
+  const a = GROTTO.arch;
+  const stones = grottoRocks(false).filter((k) => k.kind === 'boulder' && Math.hypot(k.x - a.x, k.z - a.z) < a.half + 0.3);
+  expect(stones.length).toBe(4);
+  for (const k of stones) expect(Math.hypot(k.x - a.x, k.z - a.z) - Math.max(k.sx, k.sz)).toBeGreaterThan(a.half - 0.05);
+});

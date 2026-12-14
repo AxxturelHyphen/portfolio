@@ -5,8 +5,8 @@
     "es": "Gruta"
   },
   "alt": {
-    "en": "A small grotto behind the ivy with the Coupé, a dandelion seed ball and a stone arch.",
-    "es": "Una pequeña gruta tras la hiedra con el Coupé, un diente de león y un arco de piedra."
+    "en": "A small grotto behind the ivy with the Coupé, a dandelion seed ball and two standing stones.",
+    "es": "Una pequeña gruta tras la hiedra con el Coupé, un diente de león y dos piedras en pie."
   },
   "pose": {
     "x": 33.5,
@@ -325,6 +325,7 @@
           "foot": "none",
           "shadow": true,
           "react": false,
+          "tint": [0.92, 0.78, 0.5],
           "block": [
             1.7,
             1.7,
