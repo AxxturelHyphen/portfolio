@@ -46,14 +46,15 @@ test('each gap takes the next plate under its real title; real media keep their 
   expect(framesOf({ title: 'P', media: [] }, 'en', BLANK, PLATES.slice(1)).map((f) => f.kind)).toEqual(['plate', 'blank']);
 });
 
-test('every project today shows a plate in every frame, and no plate shows twice across the projects', () => {
+test('every project without real media shows a plate in every frame, and no plate shows twice across the projects', () => {
   const seen = new Set<string>();
   for (const p of loadContent().projects) {
     const plates = plateIndex.frames.filter((f) => f.project === p.id).map((f) => ({ src: `frames/${f.file}`, title: f.plateTitle, name: f.name }));
     for (const l of ['en', 'es'] as const) {
       const frames = framesOf(p, l, BLANK, plates);
       expect(frames.length).toBeGreaterThanOrEqual(MIN_FRAMES);
-      expect(frames.every((f) => f.kind === 'plate' && f.alt !== '' && f.caption !== ''), `${p.id} ${l}`).toBe(true);
+      const real = p.media.some((m) => m.src !== '[FILL]');
+      expect(frames.every((f) => (f.kind === 'plate' ? f.caption !== '' : real && f.kind === 'image') && f.alt !== ''), `${p.id} ${l}`).toBe(true);
     }
     for (const f of plateIndex.frames.filter((e) => e.project === p.id)) {
       expect(seen.has(f.source), `${f.source} repeats`).toBe(false);

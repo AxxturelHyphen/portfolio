@@ -33,10 +33,11 @@
       "en": "Author. It is my final degree project in Multiplatform Application Development (DAM). I designed the data model and the API, built the backend, the web and the Android app, set up the tests and the Docker images, and kept a written log of every design decision with its reason and its cost.",
       "es": "Autor. Es mi proyecto de fin de ciclo de Desarrollo de Aplicaciones Multiplataforma (DAM). Diseñé el modelo de datos y la API, hice el backend, la web y la app Android, monté las pruebas y las imágenes de Docker, y llevé un registro escrito de cada decisión de diseño con su motivo y su coste."
     },
-    "links": { "video": "[FILL: short screen recording]" },
+    "links": { "live": "https://guija.tailb75933.ts.net" },
     "media": [
-      { "type": "image", "src": "[FILL: screenshots]", "alt": { "en": "[FILL]", "es": "[FILL]" } },
-      { "type": "video", "src": "[FILL: short screen recording]", "alt": { "en": "[FILL]", "es": "[FILL]" } }
+      { "type": "image", "src": "media/garagic/01-baraja.avif", "alt": { "en": "The Android app: the garage as a deck of tarot cards, the Honda CB500F in front with vitality 80 and two upcoming warnings.", "es": "La app Android: el garaje como una baraja de tarot, con la Honda CB500F al frente, vitalidad 80 y dos avisos próximos." } },
+      { "type": "image", "src": "media/garagic/02-ritual.avif", "alt": { "en": "Logging a maintenance ritual: oil and filter selected, date and mileage filled in, cost being typed.", "es": "Registrar un mantenimiento: aceite y filtro elegido, fecha y kilómetros rellenos y el coste a punto de escribirse." } },
+      { "type": "image", "src": "media/garagic/03-oraculo.avif", "alt": { "en": "The Oracle history: past consultations with date, vehicle, urgency and the AI stamp on each.", "es": "El historial del Oráculo: consultas anteriores con fecha, vehículo, urgencia y el sello de IA en cada una." } }
     ],
     "featured": false
   },

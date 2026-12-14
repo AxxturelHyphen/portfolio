@@ -42,7 +42,8 @@ function links(p: Project, s: Lookup, g: Gaps): string {
     if (href === undefined || (k === 'repo' && p.private === true) || g.omit(href)) return [];
     return [link(s(`link.${k}`), href, `c-link c-link-${k}`)];
   });
-  const note = p.private === true ? `<p class="c-private">${esc(s('project.private'))}</p>` : '';
+  const demo = p.private === true && p.links.live !== undefined && !isFill(p.links.live);
+  const note = (p.private === true ? `<p class="c-private">${esc(s('project.private'))}</p>` : '') + (demo ? `<p class="c-private">${esc(s('project.liveNote'))}</p>` : '');
   if (items.length === 0 && note === '') return '';
   return part('c-links', s('project.links'), note + (items.length > 0 ? list(items, 'c-link-list') : ''));
 }

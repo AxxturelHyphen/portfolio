@@ -14,11 +14,12 @@ const unfurl = (j: Jardin): Promise<number> => j.withApi((api) => api.unfurl());
 async function expectFilm(page: Page): Promise<void> {
   await expect(film(page)).toBeVisible();
   expect(await page.locator('#panel .rl-frame').count()).toBeGreaterThanOrEqual(2);
-  const plate = page.locator('#panel .rl-frame').first().locator('.rl-plate');
-  await expect(plate.locator('img.rl-media'), 'a gap shows an archive plate under its real title').toHaveAttribute('alt', /\S/);
-  await expect(plate.locator('.rl-cap'), 'the plate is named on its frame').toBeVisible();
-  await expect.poll(() => plate.locator('img.rl-media').evaluate((n) => (n as HTMLImageElement).naturalWidth), { message: 'the plate loads with the film' }).toBeGreaterThan(0);
-  expect(await page.locator('#panel .rl-frame > img, #panel .rl video, #panel .rl-blank').count(), 'no project picture invented for a gap').toBe(0);
+  const first = page.locator('#panel .rl-frame').first();
+  const img = first.locator('img.rl-media');
+  await expect(img, 'the first frame is an archive plate or a real picture, always with a title').toHaveAttribute('alt', /\S/);
+  if ((await first.locator('.rl-plate').count()) > 0) await expect(first.locator('.rl-cap'), 'the plate is named on its frame').toBeVisible();
+  await expect.poll(() => img.evaluate((n) => (n as HTMLImageElement).naturalWidth), { message: 'the first frame loads with the film' }).toBeGreaterThan(0);
+  expect(await page.locator('#panel .rl video, #panel .rl-blank').count(), 'no video or empty frame invented for a gap').toBe(0);
   await expect.poll(() => page.locator('#panel .rl-bloom').evaluate((n) => (n as HTMLImageElement).naturalWidth), { message: 'the flower cutout loads with the panel' }).toBeGreaterThan(0);
   const box = await film(page).boundingBox();
   const width = await page.evaluate(() => document.documentElement.clientWidth);
@@ -106,7 +107,7 @@ test('showcase: reduced motion opens the flower at once and changes frames witho
 
 test('showcase: frozen time holds the first frame and the open flower', async ({ page, jardin }) => {
   await enterRoam(jardin, '#/b/rosaleda', { t: '4' });
-  await jardin.goto('#/p/garagic');
+  await jardin.goto('#/p/php-playground');
   expect(await unfurl(jardin)).toBe(1);
   await expect(film(page)).toHaveAttribute('data-still', '');
   await expect(page.locator('#panel .rl-stop')).toHaveCount(0);
@@ -122,3 +123,21 @@ test('showcase: the rail panel carries the film too', async ({ page, jardin }) =
   await expectFilm(page);
   expect(await unfurl(jardin)).toBe(1);
 });
+
+const DEMO = 'https://guija.tailb75933.ts.net';
+const NOTE = { en: /only while that machine is on/, es: /solo está en línea mientras esa máquina está encendida/ };
+
+for (const lang of ['en', 'es'] as const) {
+  test(`showcase: a private project with a live demo says so (${lang}), a public one carries no demo note`, async ({ page, jardin }) => {
+    await jardin.visit({ mode: 'garden', rail: true, hash: '#/p/garagic', lang });
+    await jardin.withApi((api) => api.ready);
+    const links = page.locator('#panel .c-links');
+    await expect(links.locator('a.c-link-live')).toHaveAttribute('href', DEMO);
+    await expect(links.locator('a.c-link-repo'), 'a private repo is never linked').toHaveCount(0);
+    await expect(links.locator('p.c-private')).toHaveCount(2);
+    await expect(links.locator('p.c-private').nth(1)).toHaveText(NOTE[lang]);
+    await jardin.goto('#/p/php-playground');
+    await expect(page.locator('#panel .c-links a.c-link-repo')).toHaveCount(1);
+    await expect(page.locator('#panel .c-links p.c-private'), 'a public project shows neither private note').toHaveCount(0);
+  });
+}
