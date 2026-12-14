@@ -45,6 +45,7 @@ import { orbitModeOf } from '../world/orbit.ts';
 import { petSlotsOf, soundMapOf, startSound } from './sound.ts';
 import { paceStreaming } from './pace.ts';
 import type { WorldLayout } from '../world/layout.ts';
+import { stereoscope } from '../gl/stereoscope.ts';
 
 /**
  * Garden chunk entry and composition root (cook/ARCH.md 2.12): the only place that wires core, gl, world and ui.
@@ -151,6 +152,8 @@ export function startGarden(host: GardenHost): GardenRuntime {
   const labels = createLabelDrive(label, rig, roam?.pos ?? null);
   if (q.film === 0) gfx.film.uniforms.uFilmOn.value = 0;
   prepareGl(gfx, world, SCENES, worldMode(), garden, quality.tier, roam === null || q.shot !== undefined || q.t !== undefined ? null : { machine, loop, visitor: roam.pos, test: testApiEnabled(q) });
+  const portrait = stereoscope(SCENES.puerta);
+  if (portrait !== null) gfx.scene.add(portrait.mesh);
   const daylight = createDaylight(q, q.bench === 1, createPlaceLighting(worldMode()));
   const posts = signPostsOf(world, SCENES, worldMode());
   proxies.setSigns(signAnchorsOf(posts, worldMode()));
@@ -378,6 +381,7 @@ export function startGarden(host: GardenHost): GardenRuntime {
       figureBatch = batch;
       figureTimer = window.setTimeout(() => void startFigure(), FIGURE_AFTER_MS);
     }
+    if (portrait !== null) window.setTimeout(() => void portrait.load().then(() => loop.wake(), () => undefined), spawn === undefined ? FIGURE_AFTER_MS : 0);
     gardenReady = true;
     machine.send({ type: 'GARDEN_READY' });
     pace.ready();
