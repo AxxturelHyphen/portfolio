@@ -1,7 +1,7 @@
-import { DataTexture, PerspectiveCamera, RGBAFormat, SRGBColorSpace, Scene, WebGLRenderer } from 'three';
+import { DataTexture, Frustum, PerspectiveCamera, RGBAFormat, SRGBColorSpace, Scene, WebGLRenderer } from 'three';
 import type { Texture } from 'three';
 import type { Clock, Gfx, InfoSnapshot, Loop, Pose, Quality } from '../types.ts';
-import { createCutoutBatch } from './cutout.material.ts';
+import { createCutoutBatch, setFrustumPass } from './cutout.material.ts';
 import { createFilmPass } from './film.pass.ts';
 import { createFireflies } from './fireflies.ts';
 import type { Fireflies } from './fireflies.ts';
@@ -70,6 +70,8 @@ export function createGfx(canvas: HTMLCanvasElement, quality: Quality, loop: Loo
   renderer.setPixelRatio(1);
 
   const scene = new Scene();
+  /** The camera's view, for the low tier's cutout cull. */
+  const view = new Frustum();
   scene.matrixAutoUpdate = false;
   scene.matrixWorldAutoUpdate = false;
   const camera = new PerspectiveCamera(40, 16 / 9, NEAR, FAR);
@@ -168,7 +170,10 @@ export function createGfx(canvas: HTMLCanvasElement, quality: Quality, loop: Loo
     ground.setMarch(quality.tier !== 'low');
     renderer.setRenderTarget(target.target);
     if (depth) renderer.clearDepth();
+    const cull = quality.tier === 'low';
+    if (cull) setFrustumPass(view.setFromProjectionMatrix(sharedUniforms.uViewProj.value));
     renderer.render(scene, camera);
+    if (cull) setFrustumPass(null);
     film.render(target.target);
   }
 

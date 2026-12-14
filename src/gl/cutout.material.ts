@@ -1,5 +1,5 @@
-import { AlwaysDepth, DoubleSide, GLSL3, LessEqualDepth, Mesh, NoBlending, NormalBlending, RawShaderMaterial, Vector2, Vector3, Vector4 } from 'three';
-import type { DepthModes, Texture } from 'three';
+import { AlwaysDepth, Box3, DoubleSide, GLSL3, LessEqualDepth, Mesh, NoBlending, NormalBlending, RawShaderMaterial, Vector2, Vector3, Vector4 } from 'three';
+import type { DepthModes, Frustum, Texture } from 'three';
 import type { CutoutBatch, CutoutUniforms, Gfx } from '../types.ts';
 import { createCutoutGeometry } from './instances.ts';
 import { SHADOW_LAYER, sharedUniforms } from './lights.ts';
@@ -51,6 +51,30 @@ export function setShadowPass(pass: boolean, x = 0, z = 0, reach = 0): void {
     m.depthWrite = pass || k.write;
     m.blending = pass ? NoBlending : NormalBlending;
     m.transparent = !pass;
+  }
+}
+/**
+ * The low tier's frame cull: a batch whose ground box, grown by `pad` (m: the longest ground decal of its tallest card)
+ * and raised from `y[0]` to `y[1]` (m: the tallest card standing or hung), lies wholly outside the view draws nothing.
+ */
+const CULL = { pad: 1.5, y: [-1, 9] } as const;
+const box = new Box3();
+/**
+ * Hides, for the main pass, every cutout batch outside `frustum` (null shows them back as they were). The low tier only:
+ * it changes no pixel, only the draw count, and never the paint order of what is drawn. No allocation.
+ */
+export function setFrustumPass(frustum: Frustum | null): void {
+  for (let i = 0; i < live.length; i++) {
+    const k = live[i]!;
+    if (frustum === null) {
+      k.mesh.visible = k.shown;
+      continue;
+    }
+    const b = k.bounds;
+    k.shown = k.mesh.visible;
+    box.min.set(b[0]! - CULL.pad, CULL.y[0], b[1]! - CULL.pad);
+    box.max.set(b[2]! + CULL.pad, CULL.y[1], b[3]! + CULL.pad);
+    k.mesh.visible = k.shown && frustum.intersectsBox(box);
   }
 }
 /**
