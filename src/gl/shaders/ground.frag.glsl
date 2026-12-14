@@ -12,6 +12,7 @@ uniform vec3 uSkyHorizon;
 uniform vec3 uMoonBody;
 uniform vec4 uHaze;
 uniform float uTime;
+uniform mat4 uViewProj;
 
 in vec3 vWorld;
 in float vDepth;
@@ -19,28 +20,39 @@ out vec4 outColor;
 
 const vec3 EARTH = vec3(0.031, 0.025, 0.012);        // #312c1c bare earth
 const vec3 MOSS_FLOOR = vec3(0.025, 0.042, 0.034);   // #2c3a33 moss patches, 1.5 to 3 m across
-// Free roam only: worked soil in the beds and along both path edges, and a drier second lawn tone in broad drifts, so
-// the ground reads as a planted garden rather than one felt.
+// Free roam only: dark loam in the beds behind the bank front, pale worn earth along the path, and the lawn between,
+// a wash drifting from olive to sage with a drier straw tone in broad drifts, so the ground reads as a planted garden.
 const vec3 SOIL = vec3(0.036, 0.024, 0.013);          // #352a1e dark loam
-const vec2 SOIL_EDGE = vec2(0.95, 0.3);               // soil from the path edge out to this distance from the centre, its wobble
-const vec2 SOIL_BEDS = vec2(-0.9, -1.7);              // z where the beds' soil starts and is full, north of the path
-const float SOIL_SHARE = 0.85;
+const vec3 WORN_EARTH = vec3(0.050, 0.041, 0.028);    // #3f3a2f trodden earth either side of the stones
+const vec2 WORN_EDGE = vec2(0.86, 0.22);              // its border's distance from the path centre and wobble (m)
+const vec2 BED_EDGE = vec2(-1.1, 0.3);                // z of the beds' front (the bank's, core/terrain.ts) and its wobble (m)
+const vec3 LAWN_SAGE = vec3(0.9, 1.04, 1.14);         // the lawn's cooler tone, at the same value
 const vec3 LAWN_DRY = vec3(1.35, 1.0, 0.55);          // the drier lawn tone: toward straw at the same value
 const float LAWN_DRY_SCALE = 0.32;
+const float LAWN_NAP = 0.3;                           // the lawn's combed nap, 160 by 34 per metre
+const float EDGE_INK = 0.3;                           // a border's drawn line and pooled pigment, as a darkening
+const float WASH_POOL = 30.0;                         // the second wash's pooled edge: falloff per unit of its noise (about 4 cm)
+const float EDGE_W = 0.01;                            // the line's width (m)
+const float POOL_W = 0.04;                            // how far the pooled pigment reaches into a wash (m)
+const float TOOTH = 0.48;                             // the paper's tooth, 60 to 640 per metre
+const vec3 PAPER = vec3(0.075, 0.066, 0.05);          // #4d4840 under the ground's light: the paper the washes lie on
+const float PAPER_SHOW = 0.3;
+const float GRIT = 90.0;                              // the soil's specks per metre, dark and pale
+const float GRIT_CONTRAST = 0.3;
+const float PEBBLE = 0.45;                            // a pebble's lift over the soil (some cells of 11 per metre)
+const float SUN_KEEP = 0.3;                           // the key a cast shadow keeps on the ground: a wash of shade, not a stain
+const float CASTER_H = 1.1;                           // a sun shadow is kept only if the ray reaches this height inside the frame
 const float ROAM_FILL_GREY = 0.6;                     // share of the near fill's cool cast taken out under roam
 // Free roam walks on the near lawn the rail keeps dark to frame its beds: there the lawn is an olive grass green over
 // warm earth, darkened toward the lens only to ROAM_NEAR_DIM, and the near fill lights the ground's own colours
 // (ROAM_FILL_LIT times its albedo) instead of laying the ambient's grey over them.
-const vec3 ROAM_LAWN = vec3(0.033, 0.037, 0.019);     // #333725 a muted olive lawn
-const float ROAM_NEAR_DIM = 0.55;
+const vec3 ROAM_LAWN = vec3(0.034, 0.037, 0.022);     // #353727 a muted olive lawn
+const vec3 WASH = vec3(0.94, 1.0, 0.92);              // the lawn's second wash, over the first
+const float WORN_BAY = 0.45;                          // how far its bays reach into the lawn (m)
+const float ROAM_NEAR_DIM = 0.75;
 const float ROAM_FILL_LIT = 10.0;
 const float PATCH_SCALE = 0.45;                       // fbm frequency per metre
 const float PATCH_CONTRAST = 0.25;
-// Painted earth: brush strokes (along, across per metre) laid two ways in patches, and darker blotches of deep
-// soil (fbm frequency, threshold, value) where the beds and plants keep it damp, so the dirt reads drawn, not bare.
-const vec2 STROKE = vec2(1.6, 9.0);
-const float STROKE_CONTRAST = 0.3;
-const vec3 DEEP = vec3(0.9, 0.56, 0.62);
 // Under real slabs the joints are soil and moss, not a black gap: the noise scale that shares them out.
 const float JOINT_SCALE = 5.0;
 const float MIRROR_CHROMA = 0.25;                     // a puddle keeps this share of the sky's hue: wet earth, never a violet stain
@@ -126,6 +138,27 @@ float detailAt(vec2 q) {
   return d > 0.002 ? d : -1.0;
 }
 
+// The antialiased cut of a signed field s (inside below 0), sharp at any distance.
+float cutOf(float s) { return sat(0.5 - s / max(fwidth(s), 1e-4)); }
+// A border as drawn: a thin line on it and the pigment pooled just inside the wash, fading inward.
+float rimOf(float s) {
+  float w = fwidth(s);
+  return max(1.0 - smoothstep(EDGE_W * 0.5, EDGE_W + w, abs(s)), 0.6 * exp(-max(-s, 0.0) / POOL_W) * cutOf(s));
+}
+// Four octaves of value noise from 60 per metre, sharpened into flecks and turned each time; each fades before its
+// cells shrink under two pixels (fw: metres per pixel), so the near ground keeps grain at any size and the far ground
+// never shimmers.
+float tooth(vec2 p, float fw) {
+  float t = 0.0;
+  float f = 60.0;
+  for (int i = 0; i < 4; i++) {
+    t += (smoothstep(0.25, 0.75, valueNoise(p * f)) - 0.5) * sat(2.2 - 3.0 * fw * f) * (0.6 + 0.15 * float(i));
+    p = mat2(0.8, 0.6, -0.6, 0.8) * p + 7.3;
+    f *= 2.2;
+  }
+  return t;
+}
+
 vec3 skyColour(float el) { return mix(uSkyHorizon, uSkyTop, pow(sat(el / 0.5), 0.55)); }
 
 // Each set fades by its own footprint: lines running away from the lens survive a grazing view, the others give tone.
@@ -166,29 +199,45 @@ void main() {
     }
   }
   float z = p.y;
+  float fw = length(fwidth(p));
   float grain = fbm3(p * 1.7);
   float patchN = fbm3(p * PATCH_SCALE + 3.0);
-  vec3 base = mix(EARTH, mix(MOSS_FLOOR, ROAM_LAWN, uEye.z), smoothstep(0.38, 0.62, patchN));
-  base *= 1.0 + PATCH_CONTRAST * (2.0 * fbm3(p * PATCH_SCALE * 1.9 + 11.0) - 1.0);
+  vec3 base = mix(EARTH, MOSS_FLOOR, smoothstep(0.38, 0.62, patchN)) * (1.0 + PATCH_CONTRAST * (2.0 * fbm3(p * PATCH_SCALE * 1.9 + 11.0) - 1.0));
+  vec4 clod = voronoi(p * 11.0);
+  float pebble = smoothstep(0.1 + 0.14 * hash12(clod.zw + 5.0), 0.04, clod.x + 0.06 * valueNoise(p * 40.0)) * step(0.86, hash12(clod.zw));
+  float pebbleOn = 1.0;
   if (uEye.z > 0.0) {
-    float dry = smoothstep(0.4, 0.65, fbm3(p * LAWN_DRY_SCALE + 23.0));
-    base = mix(base, base * LAWN_DRY, dry * uEye.z);
+    // Free roam: three washes with cut edges. Lawn, a wash between olive and sage; the beds' loam behind the bank front,
+    // crumbled into clods; the pale worn earth along the path. Their borders carry the pigment pooled at a wash's edge.
     float pd = pathDist(p);
-    float edgeSoil = smoothstep(HALF_WIDTH, HALF_WIDTH + 0.1, pd) * (1.0 - smoothstep(SOIL_EDGE.x, SOIL_EDGE.x + SOIL_EDGE.y, pd + SOIL_EDGE.y * (valueNoise(p * 2.1) - 0.5)));
-    float bedSoil = smoothstep(SOIL_BEDS.x, SOIL_BEDS.y, z + 0.5 * (valueNoise(p * 1.3 + 9.0) - 0.5));
-    vec3 soil = SOIL * (0.7 + 0.6 * valueNoise(p * 13.0)) * (0.85 + 0.3 * grain);
-    base = mix(base, soil, max(edgeSoil, bedSoil) * SOIL_SHARE * uEye.z);
+    // The lawn: an olive wash drifting to sage and to straw at the same value and a second wash over it, its edge pooled
+    // without a line.
+    float sWash = 0.55 - fbm3(p * 0.8 + 17.0);
+    vec3 lawn = mix(ROAM_LAWN, ROAM_LAWN * LAWN_SAGE, smoothstep(0.3, 0.7, fbm3(p * 0.5 + 13.0)));
+    lawn = mix(lawn, lawn * LAWN_DRY, smoothstep(0.45, 0.7, fbm3(p * LAWN_DRY_SCALE + 23.0)) * 0.7);
+    lawn = mix(lawn, lawn * WASH, cutOf(sWash));
+    vec2 nap = mat2(0.94, 0.34, -0.34, 0.94) * p * vec2(160.0, 34.0);
+    lawn *= (1.0 + LAWN_NAP * (valueNoise(nap) - 0.5) * sat(2.0 - 3.0 * fw * 160.0)) * (1.0 - EDGE_INK * 0.5 * exp(-max(-sWash, 0.0) * WASH_POOL) * cutOf(sWash));
+    vec4 crumb = voronoi(p * 16.0);
+    vec3 loam = SOIL * mix(1.0, (0.84 + 0.3 * smoothstep(0.55, 0.15, crumb.x)) * (0.9 + 0.2 * hash12(crumb.zw)), sat(2.0 - 3.0 * fw * 16.0));
+    float sBed = z - (BED_EDGE.x + BED_EDGE.y * (fbm3(p * 1.6 + 9.0) - 0.5));
+    // The worn earth runs out into bays where feet cut the corner off the stones.
+    float sWorn = pd - (WORN_EDGE.x + WORN_EDGE.y * (fbm3(p * 2.4 + 31.0) - 0.5) + WORN_BAY * smoothstep(0.6, 0.8, fbm3(p * 0.5 + 51.0)));
+    float bed = cutOf(sBed);
+    float worn = cutOf(sWorn);
+    base = mix(mix(lawn, loam, bed), WORN_EARTH * (0.92 + 0.16 * grain), worn);
+    base *= 1.0 - EDGE_INK * max(rimOf(sWorn), rimOf(sBed) * (1.0 - worn));
+    pebbleOn = mix(0.4, 1.0, max(worn, bed));
   }
-  vec4 clod = voronoi(p * 9.0);
-  float pebble = smoothstep(0.22, 0.1, clod.x + 0.08 * valueNoise(p * 40.0)) * step(0.88, hash12(clod.zw));
-  base *= (0.72 + 0.56 * grain) * (0.85 + 0.3 * valueNoise(p * 23.0)) * (1.0 + 0.5 * pebble) * mix(1.0, mix(0.32, ROAM_NEAR_DIM, uEye.z), sat((z + 1.0) / 4.5));
+  // The tooth of the paper and the soil's grit, held down to the pixel near the lens and faded before it shimmers far.
+  float speck = hash12(floor(p * GRIT) + 3.0);
+  float grit = (step(0.93, speck) - step(speck, 0.06)) * smoothstep(0.42, 0.2, length(fract(p * GRIT) - 0.5)) * sat(2.0 - 3.0 * fw * GRIT);
+  float t = tooth(p, fw);
+  // Where the paper's tooth stands proud the wash skips it and the paper shows, as on cold-pressed paper.
+  base = mix(base, PAPER, PAPER_SHOW * smoothstep(0.3, 0.55, t) * uEye.z);
+  base *= (1.0 + TOOTH * t) * (1.0 + GRIT_CONTRAST * grit) * (1.0 + PEBBLE * pebble * pebbleOn) * (0.92 + 0.16 * grain)
+    * mix(1.0, mix(0.32, ROAM_NEAR_DIM, uEye.z), sat((z + 1.0) / 4.5));
   base *= mix(0.45, 1.0, smoothstep(uWallZ, uWallZ + WALL_FADE, z + 0.08 * valueNoise(p * 7.0)));
-  vec2 sp0 = p * STROKE;
-  vec2 sp1 = mat2(0.8, 0.6, -0.6, 0.8) * p * STROKE;
-  float stroke = mix(valueNoise(sp0), valueNoise(sp1 + 5.0), smoothstep(0.4, 0.6, valueNoise(p * 0.6 + 31.0)));
-  // Strokes fade out before they shrink under a pixel, so far ground never shimmers.
-  float strokeOn = STROKE_CONTRAST * sat(1.5 - 2.0 * length(fwidth(sp0)));
-  base *= (1.0 + strokeOn * (stroke - 0.5)) * mix(1.0, DEEP.z, smoothstep(DEEP.y - 0.1, DEEP.y + 0.1, fbm3(p * DEEP.x + 41.0)));
   vec2 wallGap = min(p - uEnclose.xy, uEnclose.zw - p);
   base *= 1.0 - WALL_AO.x * step(uEnclose.x, uEnclose.z) * (1.0 - smoothstep(0.0, WALL_AO.y, min(wallGap.x, wallGap.y)));
   vec3 n = vec3(0.0, 1.0, 0.0);
@@ -263,7 +312,11 @@ void main() {
   // Moss and earth under the hand go nearly grey first: the amber light, not the moss, sets the pool's hue.
   vec3 grey = mix(albedo, vec3(luma(albedo)), POOL_GREY);
   vec3 night = nightOf(vWorld);
-  vec3 sunlit = base * GROUND_DAY * (skyFill(n) + keyLight(vWorld, n, 0.3));
+  // A sun shadow is kept only where its caster stands in the frame: one cast from behind the lens reads as a stain.
+  vec4 caster = uViewProj * vec4(vWorld + uMoonDir * (CASTER_H / max(uMoonDir.y, 0.2)), 1.0);
+  vec2 cs = caster.w > 0.0 ? caster.xy / caster.w : vec2(0.0, -2.0);
+  float sun = mix(1.0, mix(SUN_KEEP, 1.0, sunShadow(vWorld)), smoothstep(1.12, 0.96, max(abs(cs.x), -cs.y)));
+  vec3 sunlit = base * GROUND_DAY * (skyFill(n) + neutralise(uMoonColor) * wrapLight(dot(n, uMoonDir), 0.3) * sun - neutralise(uAmbient) * SUN_SKY * (1.0 - sun));
   vec3 col = mix(base * (0.5 + 1.6 * key) * night, sunlit, uDay.x) + keyLit(grey, hand * uHandThrow);
   // The lanterns' pools on the ground's own value (fully grey: amber on moss must not turn olive), broken by its grain
   // and rolled off toward LAMP_CEIL so lit stone keeps its edges.

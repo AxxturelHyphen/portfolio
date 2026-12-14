@@ -23,19 +23,20 @@ export const COVER_PLANTS: readonly { sprite: string; h: readonly [number, numbe
   { sprite: 'sh/ivy', h: [0.4, 0.6], flat: true },
   { sprite: 'sh/ivy-2', h: [0.2, 0.32], flat: false },
   { sprite: 'sh/ivy', h: [0.24, 0.34], flat: false },
-  { sprite: 'sh/clump-3', h: [0.16, 0.28], flat: false },
+  { sprite: 'sh/clump-3', h: [0.12, 0.3], flat: false },
   { sprite: 'w/fungi', h: [0.08, 0.12], flat: false },
 ];
 const PETAL_H = [0.08, 0.12] as const;
 
 /**
  * Drift makes: the share of each COVER_PLANTS index (then petals) in a drift of that make. Ivy standing over a few of
- * its own leaves, leafy tufts with fallen petals, and a mixed corner with a toadstool; few loose flat leaves.
+ * its own leaves, ivy with fallen petals, and a mixed corner with a toadstool; few loose flat leaves, and few of the
+ * pale leafy tuft, whose one plate repeated reads as stamped (the lawn's own blades, gl/grass.ts, do its work).
  */
 const MAKES: readonly (readonly number[])[] = [
   [0.2, 0.12, 0.3, 0.24, 0.08, 0, 0.06],
-  [0.06, 0.04, 0.2, 0.14, 0.36, 0, 0.2],
-  [0.1, 0.08, 0.24, 0.2, 0.2, 0.06, 0.12],
+  [0.1, 0.06, 0.26, 0.2, 0.12, 0.04, 0.22],
+  [0.12, 0.08, 0.28, 0.24, 0.1, 0.06, 0.12],
 ];
 
 export const COVER = {
