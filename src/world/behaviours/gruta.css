@@ -11,6 +11,7 @@
   contain: strict;
 }
 
+/* A painted marker round the ball: shown on hover (of it or the car), on focus, and while entering until the first goal. */
 .gr-ring {
   position: absolute;
   top: -32px;
@@ -18,19 +19,31 @@
   width: 64px;
   height: 64px;
   padding: 0;
-  border: 2px solid var(--zinc-ink);
-  border-radius: 50%;
-  background: rgb(31 23 19 / 0.14);
-  box-shadow: 0 0 0 1px rgb(31 23 19 / 0.5), inset 0 0 0 1px rgb(31 23 19 / 0.5);
+  border: 3px solid var(--zinc-rose);
+  border-radius: 47% 53% 49% 51% / 53% 46% 54% 47%;
+  background: none;
   cursor: pointer;
+  opacity: 0;
   pointer-events: auto;
-  transition: opacity 0.2s, border-color 0.2s, background-color 0.2s;
+  touch-action: none;
+  transition: opacity 0.2s;
   -webkit-tap-highlight-color: transparent;
 }
 
-.gr-ring:hover {
-  border-color: #fff8ea;
-  background-color: rgb(243 230 207 / 0.16);
+.gr:not([data-scored]) .gr-ring {
+  animation: gr-hint 6s;
+}
+
+@keyframes gr-hint {
+  from,
+  70% {
+    opacity: 0.85;
+  }
+}
+
+.gr-ring:is(:hover, :focus-visible, :active),
+.gr-car:hover + .gr-ring:not([data-busy]) {
+  opacity: 0.85;
 }
 
 .gr-ring:focus-visible {
@@ -38,11 +51,11 @@
   outline-offset: 4px;
 }
 
-.gr-ring:active {
-  background-color: rgb(243 230 207 / 0.3);
+.gr-ring[data-busy] {
+  opacity: 0;
 }
 
-.gr-ring[data-busy] {
+.gr-ring[data-busy]:focus-visible {
   opacity: 0.4;
 }
 
@@ -50,6 +63,11 @@
 .gr-ring[data-off] {
   opacity: 0;
   pointer-events: none;
+}
+
+/* The counter hangs on the arch from the first goal on. */
+.gr:not([data-scored]) .gr-score {
+  visibility: hidden;
 }
 
 .gr-score {

@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, PROJECTS, test } from '../helpers/jardin.ts';
+import { untilCameraStill, untilStill } from '../helpers/roam.ts';
 
 // Flow 10: the moth and the grotto easter egg (spec 16) never block opening or closing a project, and the egg
 // scores with mouse, keyboard and touch. Garden only. The selectors below are the contract the world builder is asked
@@ -80,9 +81,12 @@ test('flow 10 garden: dragging the car pushes the ball through the arch, nothing
   await jardin.goto('#/b/gruta');
   const ring = page.locator(GRUTA.target).first();
   const car = page.locator('#proxies [data-gruta-car]').first();
-  const view = (): Promise<string> => jardin.withApi((api) => JSON.stringify([api.roam(), (api.camera() as unknown as { yaw: number }).yaw]));
+  const view = (): Promise<string> => jardin.withApi((api) => JSON.stringify([api.roam(), (api.camera() as unknown as { yaw: number }).yaw.toFixed(2)]));
   const cdp = isMobile ? await page.context().newCDPSession(page) : null;
   const before = await score(page);
+  // The deep link walks the visitor in and the follow camera settles behind: the view is taken once both are still.
+  await untilStill(page);
+  await untilCameraStill(page);
   const still = await view();
   await expect.poll(async () => {
     await expect(ring).not.toHaveAttribute('data-busy', { timeout: 8000 });

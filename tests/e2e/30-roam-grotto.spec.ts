@@ -23,3 +23,22 @@ test('roam grotto: the visitor stands in the chamber, walks out through the mout
   await untilStill(page);
   expect((await roamAt(jardin)).z, 'in the chamber again').toBeLessThan(-8);
 });
+
+test('roam grotto: a kick can go wide and leaves the score as it was; the counter and the ring stay out of the still at rest', async ({ page, jardin }) => {
+  await enterRoam(jardin, '#/b/gruta');
+  const game = page.locator('#proxies [data-gruta]');
+  const ring = page.locator('#proxies [data-gruta-target]');
+  const card = page.locator('[data-gruta-title]');
+  await expect(page.locator('[data-gruta-score]'), 'no counter while it reads 0').toBeHidden();
+  await expect(ring, 'the first-visit hint fades the ring out').toHaveCSS('opacity', '0', { timeout: 10000 });
+  await game.evaluate((el) => el.setAttribute('data-kick', 'miss'));
+  await ring.click();
+  await expect(card, 'the miss says so').toHaveAttribute('data-on', '', { timeout: 6000 });
+  await expect(card).toContainText('Wide!');
+  await expect(ring).not.toHaveAttribute('data-busy', { timeout: 8000 });
+  expect(await page.locator('[data-gruta-score]').textContent(), 'a miss scores nothing').toBe('0');
+  await game.evaluate((el) => el.setAttribute('data-kick', 'hit'));
+  await ring.click();
+  await expect(page.locator('[data-gruta-score]'), 'the first goal hangs the counter').toHaveText('1', { timeout: 6000 });
+  await expect(page.locator('[data-gruta-score]')).toBeVisible();
+});
