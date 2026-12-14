@@ -27,7 +27,7 @@ const limits = viewLimitsOf(enc, ground.wall.z);
 const r = ROAM.radius;
 const ASPECTS = [[1920, 1080], [2560, 1080], [800, 1200], [390, 844]] as const;
 const SCENES = { puerta, rosaleda, estanque, semillero, gruta, salida } as unknown as Record<BedId, BedScene3>;
-const blank = (): FramingParams => ({ up: 0, downDeg: 0, fov: 0, moonAt: 0, at: 0 });
+const blank = (): FramingParams => ({ up: 0, downDeg: 0, fov: 0, moonAt: 0, at: 0, dx: 0 });
 
 /** The framings the approach can show: half way, the near limit, and the near limit slid hardest left and right. */
 function framings(aspect: number): { name: string; f: Framing; shift: number }[] {

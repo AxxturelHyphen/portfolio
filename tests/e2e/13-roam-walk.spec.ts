@@ -80,7 +80,8 @@ test('roam: walking into the pond stops at its edge', async ({ page, jardin }) =
 test('roam: a click or tap on the ground walks the visitor there', async ({ page, jardin, isMobile }) => {
   await enter(jardin, '#/b/rosaleda');
   const vp = page.viewportSize() ?? { width: 1, height: 1 };
-  const candidates = [[0.7, 0.62], [0.3, 0.62], [0.7, 0.8], [0.3, 0.8], [0.5, 0.85]];
+  // The phone framing of the Rosaleda (world/follow.ts BED_FRAMINGS) brings the potted rose to the right: tap left of the visitor.
+  const candidates = isMobile ? [[0.3, 0.62], [0.3, 0.8], [0.5, 0.85]] : [[0.7, 0.62], [0.3, 0.62], [0.7, 0.8], [0.3, 0.8], [0.5, 0.85]];
   let point: [number, number] | null = null;
   for (const [fx, fy] of candidates) {
     const x = Math.round((fx as number) * vp.width);

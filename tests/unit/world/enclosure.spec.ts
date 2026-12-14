@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 import { Vector3 } from 'three';
 import { ROAM } from '../../../src/core/motion.ts';
 import { BLOCK, DOOR_TOP, enclosureRuns, masonryOf } from '../../../src/world/enclosure.ts';
-import { followPose, framingFor, moonElevation, SIDE_SKY_DEG, viewLimitsOf, WALL_SHARE, wallShare, type Framing } from '../../../src/world/follow.ts';
+import { followPose, moonElevation, SIDE_SKY_DEG, viewLimitsOf, WALL_SHARE, wallShare } from '../../../src/world/follow.ts';
 import puerta from '../../../content/beds/puerta.json' with { type: 'json' };
 import rosaleda from '../../../content/beds/rosaleda.json' with { type: 'json' };
 import estanque from '../../../content/beds/estanque.json' with { type: 'json' };
@@ -17,7 +17,7 @@ import { occluderBlocks } from '../../../src/world/occluders.ts';
 import { createVisitor, HOLD, pathZ } from '../../../src/world/roam.ts';
 import shared from '../../../public/atlas/shared.json' with { type: 'json' };
 import { traceLayout } from './rig.trace.ts';
-import { blankPose, cameraOf, outsideSeen } from './view.ts';
+import { blankPose, cameraOf, outsideSeen, walkFraming } from './view.ts';
 
 const ground = traceLayout.ground;
 const enc = ground.enclosure;
@@ -29,9 +29,9 @@ const SCENES = { puerta, rosaleda, estanque, semillero, gruta, salida } as unkno
 test('the follow camera never shows beyond the closed garden, any visitor position, four aspects', () => {
   const seen: string[] = [];
   for (const [w, h] of ASPECTS) {
-    const f = framingFor(w / h, {} as Framing);
     const pose = blankPose();
     for (let x = enc.walk.minX + r; x <= enc.walk.maxX - r + 1e-6; x += (enc.walk.maxX - enc.walk.minX - 2 * r) / 24) {
+      const f = walkFraming(w / h, x);
       for (let z = enc.walk.minZ + r; z <= enc.walk.maxZ - r + 1e-6; z += (enc.walk.maxZ - enc.walk.minZ - 2 * r) / 8) {
         followPose(x, z, f, limits, pose);
         const cam = cameraOf(pose, w / h);
@@ -50,7 +50,7 @@ test('the follow camera never shows beyond the closed garden, any visitor positi
 
 /** The visitor's place across the screen (0 left, 1 right). */
 function screenX(x: number, z: number, aspect: number): number {
-  const pose = followPose(x, z, framingFor(aspect, {} as Framing), limits, blankPose());
+  const pose = followPose(x, z, walkFraming(aspect, x), limits, blankPose());
   return (new Vector3(x, 0, z).project(cameraOf(pose, aspect)).x + 1) / 2;
 }
 
@@ -204,10 +204,10 @@ test('no crown group stands in the moon column at any stand point, four aspects'
   expect(beds.length).toBe(5);
   const hits: string[] = [];
   for (const [w, h] of ASPECTS) {
-    const f = framingFor(w / h, {} as Framing);
-    const el = moonElevation(f) * DEG;
     for (const bed of beds) {
       const ax = traceLayout.anchors[bed];
+      const f = walkFraming(w / h, ax);
+      const el = moonElevation(f) * DEG;
       const pose = followPose(ax, pathZ(ground.path.points, ax), f, limits, blankPose());
       const cam = cameraOf(pose, w / h);
       const a = (az[bed] ?? NaN) * DEG;
@@ -235,10 +235,10 @@ test('no crown group stands in the moon column at any stand point, four aspects'
 
 test('no end wall fills more than its share of any frame row unless the visitor would leave the middle band', () => {
   for (const [w, h] of ASPECTS) {
-    const f = framingFor(w / h, {} as Framing);
     const limit = w / h >= 0.8 ? WALL_SHARE.landscape : WALL_SHARE.portrait;
     let most = 0;
     for (let x = enc.walk.minX + r; x <= enc.walk.maxX - r + 1e-6; x += 0.5) {
+      const f = walkFraming(w / h, x);
       for (let z = enc.walk.minZ + r; z <= enc.walk.maxZ - r + 1e-6; z += 0.5) {
         const p = followPose(x, z, f, limits, blankPose());
         const s = screenX(x, z, w / h);
@@ -275,7 +275,6 @@ test('no tall card ever covers the visitor: a collider walls off its hidden stri
   console.log(`tall cards ${tall.length}, fading: ${tall.filter((it) => it.fade === true).map((it) => it.sprite).join(', ')}`);
   const hidden: string[] = [];
   for (const [w, h] of ASPECTS) {
-    const f = framingFor(w / h, {} as Framing);
     for (const it of tall) {
       if (it.fade === true) continue;
       const size = SIZES.get(it.sprite);
@@ -285,7 +284,7 @@ test('no tall card ever covers the visitor: a collider walls off its hidden stri
       for (let x = it.x - 3; x <= it.x + 3; x += 0.1) {
         for (let z = enc.walk.minZ + r; z <= it.z; z += 0.1) {
           if (x < enc.walk.minX + r || x > enc.walk.maxX - r || blocked(x, z)) continue;
-          const cam = cameraOf(followPose(x, z, f, limits, blankPose()), w / h);
+          const cam = cameraOf(followPose(x, z, walkFraming(w / h, x), limits, blankPose()), w / h);
           const v = new Vector3(x, 0, z).project(cam);
           const a = new Vector3(it.x - half, it.y, it.z).project(cam);
           const c = new Vector3(it.x + half, it.y + ch, it.z).project(cam);

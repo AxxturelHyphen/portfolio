@@ -45,10 +45,10 @@ function project(p: Readonly<RigPose>, aspect: number, x: number, y: number, z: 
 export type Fitter = (s: Readonly<Subject>, vx: number, vz: number, wPx: number, hPx: number, out: Fit) => Fit;
 
 export function createFitter(lim: ViewLimits): Fitter {
-  const walk: FramingParams = { up: 0, downDeg: 0, fov: 0, moonAt: 0, at: 0 };
-  const near: FramingParams = { up: 0, downDeg: 0, fov: 0, moonAt: 0, at: 0 };
-  const mix: FramingParams = { up: 0, downDeg: 0, fov: 0, moonAt: 0, at: 0 };
-  const framing: Framing = { up: 0, back: 0, pitch: 0, fov: 0, aspect: 1, moonAt: 0 };
+  const walk: FramingParams = { up: 0, downDeg: 0, fov: 0, moonAt: 0, at: 0, dx: 0 };
+  const near: FramingParams = { up: 0, downDeg: 0, fov: 0, moonAt: 0, at: 0, dx: 0 };
+  const mix: FramingParams = { up: 0, downDeg: 0, fov: 0, moonAt: 0, at: 0, dx: 0 };
+  const framing: Framing = { up: 0, back: 0, pitch: 0, fov: 0, aspect: 1, moonAt: 0, dx: 0 };
   const pose: RigPose = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, fov: 0 };
   const a: Screen = { x: 0, y: 0, depth: 0 };
   const b: Screen = { x: 0, y: 0, depth: 0 };
@@ -119,8 +119,8 @@ export function createFitter(lim: ViewLimits): Fitter {
 
   return (s, vx, vz, wPx, hPx, out) => {
     const aspect = Math.max(1, wPx) / Math.max(1, hPx);
-    paramsFor(aspect, false, walk);
-    paramsFor(aspect, true, near);
+    paramsFor(aspect, false, walk, vx);
+    paramsFor(aspect, true, near, vx);
     followPose(vx, vz, blendFraming(aspect, 0, walk, near, mix, framing), lim, pose);
     nudge(s);
     project(pose, aspect, s.x, s.y1, s.z, a);

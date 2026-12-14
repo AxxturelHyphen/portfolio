@@ -149,7 +149,7 @@ test('a tall subject, and a phone whose tag strip leaves no room, give no gain: 
 test('the near framing is closer and lower than the walking one; k blends between them and lands on both', () => {
   const pose = (): RigPose => ({ x: 0, y: 0, z: 0, pitch: 0, yaw: 0, fov: 0 });
   for (const aspect of [16 / 9, 390 / 844]) {
-    const blank = (): FramingParams => ({ up: 0, downDeg: 0, fov: 0, moonAt: 0, at: 0 });
+    const blank = (): FramingParams => ({ up: 0, downDeg: 0, fov: 0, moonAt: 0, at: 0, dx: 0 });
     const w = paramsFor(aspect, false, blank());
     const n = paramsFor(aspect, true, blank());
     const walk = framingFor(aspect, {} as Framing);
@@ -161,6 +161,7 @@ test('the near framing is closer and lower than the walking one; k blends betwee
     f.resize(aspect * 1000, 1000);
     f.step(20, 0, DT, true, 1, 0.5);
     expect(f.pose.yaw, 'the camera never turns from the back wall').toBe(0);
-    expect(f.pose).toEqual(followPose(20, 0, near, limits, pose(), 20.5));
+    const there = blendFraming(aspect, 1, paramsFor(aspect, false, blank(), 20), paramsFor(aspect, true, blank(), 20), blank(), {} as Framing);
+    expect(f.pose, 'the bed framing there keeps its x offset into the near framing').toEqual(followPose(20, 0, there, limits, pose(), 20.5));
   }
 });

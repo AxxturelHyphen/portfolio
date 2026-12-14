@@ -19,7 +19,7 @@ const MOON_R = 1.45;
 /** The farthest the per-place moon stands from straight ahead (degrees, La Puerta in garden/place.ts). */
 const MOON_SIDE_DEG = 10;
 
-const blank = (): FramingParams => ({ up: 0, downDeg: 0, fov: 0, moonAt: 0, at: 0 });
+const blank = (): FramingParams => ({ up: 0, downDeg: 0, fov: 0, moonAt: 0, at: 0, dx: 0 });
 
 /** Screen y share (from the top) of a point for a yaw 0 pose. */
 function screenY(p: Readonly<RigPose>, y: number, z: number): number {
@@ -31,10 +31,10 @@ function screenY(p: Readonly<RigPose>, y: number, z: number): number {
   return 0.5 - (dy * cp + dz * sp) / ((dy * sp - dz * cp) * 2 * t);
 }
 
-/** The walking pose of a visitor at (x, z) on a w x h portrait screen. */
+/** The walking pose of a visitor at (x, z) on a w x h portrait screen, with the beds' framings at x. */
 function walkPose(x: number, z: number, w: number, h: number): RigPose {
-  const walk = paramsFor(w / h, false, blank());
-  const f = blendFraming(w / h, 0, walk, paramsFor(w / h, true, blank()), blank(), {} as Framing);
+  const walk = paramsFor(w / h, false, blank(), x);
+  const f = blendFraming(w / h, 0, walk, paramsFor(w / h, true, blank(), x), blank(), {} as Framing);
   return followPose(x, z, f, limits, { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, fov: 0 });
 }
 
@@ -68,7 +68,7 @@ test('on portrait the moon hangs whole over the back wall at every visitor place
           expect(moonLow, `${w}x${h} k ${k} z ${z} nudge ${nudge}`).toBeGreaterThan(wallTop + 0.2);
         }
       }
-      expect(f.moonAt * h, 'the moon clears the top row of tags only by side, so it hangs high in the sky band').toBeLessThan(0.1 * h);
+      expect(f.moonAt * h, 'the framing hangs the moon high in the sky band; on a phone the follower lowers it under the tags (compose.spec.ts)').toBeLessThan(0.1 * h);
       const side = Math.atan(aspect * Math.tan((f.fov * DEG) / 2)) / DEG;
       expect(side, `${w}x${h} k ${k}: the moon farthest aside (La Puerta, 10 degrees left, garden/place.ts) stays in the frame`)
         .toBeGreaterThan(MOON_SIDE_DEG + MOON_R);
@@ -76,12 +76,14 @@ test('on portrait the moon hangs whole over the back wall at every visitor place
   }
 });
 
-test('the portrait walking framing shows the figure at least 13 percent of the frame tall', () => {
+test('the portrait walking framing shows the figure at least 13 percent of the frame tall, at every bed', () => {
   for (const [w, h] of SIZES) {
-    for (let z = WALK.minZ; z <= WALK.maxZ; z += 0.5) {
-      const pose = walkPose(20, z, w, h);
-      const tall = screenY(pose, 0, z) - screenY(pose, FIGURE.topM * FIGURE.portraitK, z);
-      expect(tall, `${w}x${h} z ${z}`).toBeGreaterThan(0.13);
+    for (const x of Object.values(traceLayout.anchors)) {
+      for (let z = WALK.minZ; z <= WALK.maxZ; z += 0.5) {
+        const pose = walkPose(x, z, w, h);
+        const tall = screenY(pose, 0, z) - screenY(pose, FIGURE.topM * FIGURE.portraitK, z);
+        expect(tall, `${w}x${h} x ${x} z ${z}`).toBeGreaterThan(0.13);
+      }
     }
   }
 });

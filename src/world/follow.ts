@@ -6,8 +6,10 @@
  * clamped pose about the visitor and brings it nearer or farther. Pure math on caller-owned objects: no allocation per
  * frame.
  */
-import { FOLLOW, FOLLOW_FRAMINGS, NEAR_FRAMINGS, springStep, type NearFraming, type SpringState } from '../core/motion.ts';
+import garden from '../../content/garden.json' with { type: 'json' };
+import { APPROACH_FIT, FOLLOW, FOLLOW_FRAMINGS, NEAR_FRAMINGS, springStep, type FollowFraming, type NearFraming, type SpringState } from '../core/motion.ts';
 import { terrainY } from '../core/terrain.ts';
+import type { BedId } from '../types.ts';
 import { DEG, type EnclosureData } from './layout.ts';
 import type { RigPose } from './rail.ts';
 
@@ -37,17 +39,19 @@ export const WALL_SHARE = { landscape: 0.18, portrait: 0.25 } as const;
 const KEEP = 0.22;
 const SHARE_GRID = { cols: 32, rows: 18, steps: 12, far: 20 } as const;
 
-/** The follow framing for one aspect: camera height and back offset (m), pitch (radians), vertical fov (degrees), and
- * the moon's place as a share of the screen height from the top. */
-export interface Framing { up: number; back: number; pitch: number; fov: number; aspect: number; moonAt: number }
+/** The follow framing for one aspect: camera height and back offset (m), pitch (radians), vertical fov (degrees), the
+ * moon's place as a share of the screen height from the top and the camera's x offset from the visitor (m). */
+export interface Framing { up: number; back: number; pitch: number; fov: number; aspect: number; moonAt: number; dx: number }
 
 /** Below this width / height the follow camera uses its portrait framing (the rail's own threshold). */
 export const PORTRAIT_ASPECT = 0.8;
+/** Below this width / height the beds' phone framings shape the portrait one; a portrait tablet keeps it plain. */
+const PHONE_ASPECT = 0.6;
 /** Portrait puts the visitor lower than FOLLOW.at: less bare ground in front of it, more of the bed behind. */
 export const PORTRAIT_AT = 0.645;
 
 /** A framing's parameters (a NearFraming, mutable): what the walking and near framings blend in frame code. */
-export interface FramingParams { up: number; downDeg: number; fov: number; moonAt: number; at: number }
+export interface FramingParams { up: number; downDeg: number; fov: number; moonAt: number; at: number; dx: number }
 
 /** Writes into out the framing of p at aspect: the visitor's ground point at p.at of the screen height from the top. */
 function framingOf(p: Readonly<FramingParams>, aspect: number, out: Framing): Framing {
@@ -58,7 +62,70 @@ function framingOf(p: Readonly<FramingParams>, aspect: number, out: Framing): Fr
   out.pitch = -p.downDeg * DEG;
   out.fov = p.fov;
   out.moonAt = p.moonAt;
+  out.dx = p.dx;
   return out;
+}
+
+/**
+ * One bed's composition of the walking framing at its anchor: the camera's x offset from the visitor (m), its distance
+ * (times the framing's) and extra pitch down (degrees); the visitor keeps its height on screen.
+ */
+export interface BedFraming { readonly dx: number; readonly dist: number; readonly tilt: number }
+
+/**
+ * Each bed's walking framing, blended between anchors as the visitor walks (shapeAt below), chosen by the composition
+ * rule of tests/unit/world/compose.spec.ts: on a phone the default view holds the bed's subject whole, every sign,
+ * slot, prop and creature either whole or wholly out of frame, no plant under the plan corner and the figure at least
+ * 13 percent of the height (La Puerta's gates stand too near the west end wall to pull back for); on landscape only the Salida moves, so the coral tree's crown
+ * stands whole under the top tags. The grotto has its own camera.
+ */
+export const BED_FRAMINGS: Readonly<Record<'phone' | 'landscape', Partial<Record<BedId, BedFraming>>>> = {
+  phone: {
+    puerta: { dx: 0, dist: 1, tilt: 0 },
+    rosaleda: { dx: 0.85, dist: 1.12, tilt: -13 },
+    estanque: { dx: 0.9, dist: 1, tilt: 3 },
+    semillero: { dx: -0.2, dist: 1.08, tilt: -12 },
+    salida: { dx: -0.4, dist: 1, tilt: -2 },
+  },
+  landscape: {
+    semillero: { dx: 0, dist: 1, tilt: 0 },
+    salida: { dx: 0, dist: 1.15, tilt: -7 },
+  },
+};
+
+/**
+ * A phone's row of top tags reaches this far down (px, 58 measured, plus a gap); the moon's disc is this wide (degrees,
+ * radius, halo edge included) and keeps this much sky (degrees) over the back wall when it hangs under the tags.
+ */
+export const PHONE_SKY = { tagsPx: 66, moonDeg: 1.45, gapDeg: 0.3 } as const;
+
+/** Each bed's framing at its anchor, by x: phone and landscape. */
+const bedsAlong = (side: Partial<Record<BedId, BedFraming>>): [number, BedFraming][] =>
+  (Object.entries(side) as [BedId, BedFraming][]).map(([b, f]): [number, BedFraming] => [garden.anchors[b], f]).sort((a, b) => a[0] - b[0]);
+const ALONG = { phone: bedsAlong(BED_FRAMINGS.phone), landscape: bedsAlong(BED_FRAMINGS.landscape) } as const;
+
+/**
+ * Shapes the parameters in out for a visitor at x (only the x offset when `offsetOnly`): the bed framings either side,
+ * blended linearly between their anchors (held past the first and last), so a walk eases from one bed's composition
+ * into the next and a small move changes it a little.
+ */
+function shapeAt(x: number, along: readonly [number, BedFraming][], out: FramingParams, offsetOnly: boolean): void {
+  let i = 0;
+  while (i < along.length - 2 && x > along[i + 1]![0]) i++;
+  const lo = along[i]!;
+  const hi = along[i + 1] ?? lo;
+  const x0 = lo[0];
+  const a = lo[1];
+  const x1 = hi[0];
+  const b = hi[1];
+  const t = x1 > x0 ? Math.min(1, Math.max(0, (x - x0) / (x1 - x0))) : 0;
+  out.dx = a.dx + (b.dx - a.dx) * t;
+  if (offsetOnly) return;
+  // The eye keeps its line to the visitor's ground point (so the visitor its place on screen), `dist` times as long.
+  const below = Math.atan((2 * out.at - 1) * Math.tan((out.fov * DEG) / 2));
+  const reach = (out.up / Math.sin(out.downDeg * DEG + below)) * (a.dist + (b.dist - a.dist) * t);
+  out.downDeg += a.tilt + (b.tilt - a.tilt) * t;
+  out.up = reach * Math.sin(out.downDeg * DEG + below);
 }
 
 /**
@@ -67,19 +134,24 @@ function framingOf(p: Readonly<FramingParams>, aspect: number, out: Framing): Fr
  */
 export function framingFor(aspect: number, out: Framing, name = FOLLOW.framing): Framing {
   const portrait = aspect < PORTRAIT_ASPECT;
-  return framingOf({ ...(portrait ? FOLLOW_FRAMINGS.phone : FOLLOW_FRAMINGS[name]), at: portrait ? PORTRAIT_AT : FOLLOW.at }, aspect, out);
+  return framingOf({ ...(portrait ? FOLLOW_FRAMINGS.phone : FOLLOW_FRAMINGS[name]), at: portrait ? PORTRAIT_AT : FOLLOW.at, dx: 0 }, aspect, out);
 }
 
-/** The parameters of the walking (near false) or near framing for an aspect. */
-export function paramsFor(aspect: number, near: boolean, out: FramingParams): FramingParams {
+/**
+ * The parameters of the walking (near false) or near framing for an aspect; with the visitor's x, the walking one takes
+ * the beds' framings there, and the near one keeps their x offset (the approach slides from it).
+ */
+export function paramsFor(aspect: number, near: boolean, out: FramingParams, x = NaN): FramingParams {
   const portrait = aspect < PORTRAIT_ASPECT;
-  const walk = portrait ? FOLLOW_FRAMINGS.phone : FOLLOW_FRAMINGS[FOLLOW.framing];
-  const f: NearFraming = near ? (portrait ? NEAR_FRAMINGS.phone : NEAR_FRAMINGS.landscape) : { ...walk, at: portrait ? PORTRAIT_AT : FOLLOW.at };
+  const f: NearFraming | FollowFraming = near ? (portrait ? NEAR_FRAMINGS.phone : NEAR_FRAMINGS.landscape) : portrait ? FOLLOW_FRAMINGS.phone : FOLLOW_FRAMINGS[FOLLOW.framing];
   out.up = f.up;
   out.downDeg = f.downDeg;
   out.fov = f.fov;
   out.moonAt = f.moonAt;
-  out.at = f.at;
+  out.at = 'at' in f ? f.at : portrait ? PORTRAIT_AT : FOLLOW.at;
+  out.dx = 0;
+  const along = aspect < PHONE_ASPECT ? ALONG.phone : portrait ? null : ALONG.landscape;
+  if (along !== null && !Number.isNaN(x)) shapeAt(x, along, out, near);
   return out;
 }
 
@@ -93,6 +165,7 @@ export function blendFraming(aspect: number, k: number, walk: Readonly<FramingPa
   mix.fov = walk.fov + (near.fov - walk.fov) * k;
   mix.moonAt = walk.moonAt + (near.moonAt - walk.moonAt) * k;
   mix.at = walk.at + (near.at - walk.at) * k;
+  mix.dx = walk.dx + (near.dx - walk.dx) * k;
   return framingOf(mix, aspect, out);
 }
 
@@ -179,7 +252,7 @@ export function followPose(px: number, pz: number, f: Framing, lim: ViewLimits, 
   const keep = (1 - 2 * KEEP) * (z - pz) * cp * f.aspect * t + (1 - 2 * KEEP) * -f.up * sp * f.aspect * t;
   const lo = Math.max(lim.minX + hard, Math.min(lim.minX + soft, px + keep));
   const hi = Math.min(lim.maxX - hard, Math.max(lim.maxX - soft, px - keep));
-  const want = Math.min(px + keep, Math.max(px - keep, lookX));
+  const want = Math.min(px + keep, Math.max(px - keep, lookX + f.dx));
   out.x = lo > hi ? (lim.minX + lim.maxX) / 2 : Math.min(hi, Math.max(lo, want));
   out.y = f.up;
   out.z = z;
@@ -227,10 +300,23 @@ export interface Follower {
   step(x: number, z: number, dt: number, snap: boolean, k?: number, shift?: number): void;
 }
 
-const blankParams = (): FramingParams => ({ up: 0, downDeg: 0, fov: 0, moonAt: 0, at: 0 });
+const blankParams = (): FramingParams => ({ up: 0, downDeg: 0, fov: 0, moonAt: 0, at: 0, dx: 0 });
+
+/**
+ * On a phone's layout (narrower than APPROACH_FIT.narrowPx, w x h px) lowers the framing's moon under the row of top
+ * tags (PHONE_SKY), as far as it still hangs whole over the back wall seen from the pose (a short screen may leave it
+ * touching the tags).
+ */
+export function lowerMoon(f: Framing, p: Readonly<RigPose>, lim: ViewLimits, w: number, h: number): void {
+  if (w >= APPROACH_FIT.narrowPx) return;
+  const t = Math.tan((f.fov * DEG) / 2);
+  const floor = PHONE_SKY.tagsPx / Math.max(1, h) + Math.tan(PHONE_SKY.moonDeg * DEG) / (2 * t);
+  const wall = Math.atan2(lim.endH - p.y, p.z - lim.back) + (PHONE_SKY.moonDeg + PHONE_SKY.gapDeg) * DEG;
+  f.moonAt = Math.max(f.moonAt, Math.min(floor, (1 - Math.tan(wall - f.pitch) / t) / 2));
+}
 
 export function createFollower(lim: ViewLimits, orbit: OrbitView = REST): Follower {
-  const framing: Framing = { up: 0, back: 0, pitch: 0, fov: 0, aspect: 16 / 9, moonAt: 0 };
+  const framing: Framing = { up: 0, back: 0, pitch: 0, fov: 0, aspect: 16 / 9, moonAt: 0, dx: 0 };
   const pose: RigPose = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, fov: 0 };
   const fx: SpringState = { x: 0, v: 0 };
   const fz: SpringState = { x: 0, v: 0 };
@@ -240,19 +326,26 @@ export function createFollower(lim: ViewLimits, orbit: OrbitView = REST): Follow
   const omega = 1 / FOLLOW.tauS;
   let first = true;
   let kNow = 0;
+  let viewW = 16;
+  let viewH = 9;
 
-  function reframe(aspect: number): void {
-    paramsFor(aspect, false, walk);
-    paramsFor(aspect, true, near);
-    blendFraming(aspect, kNow, walk, near, mix, framing);
+  /** The framing k of the way to near for the visitor at x. */
+  function reframe(x: number, k: number): void {
+    const aspect = viewW / viewH;
+    paramsFor(aspect, false, walk, x);
+    paramsFor(aspect, true, near, x);
+    blendFraming(aspect, k, walk, near, mix, framing);
   }
-  reframe(framing.aspect);
+
+  reframe(0, 0);
 
   return {
     pose,
     framing,
     resize(w, h) {
-      reframe(Math.max(1, w) / Math.max(1, h));
+      viewW = Math.max(1, w);
+      viewH = Math.max(1, h);
+      reframe(fx.x, kNow);
     },
     step(x, z, dt, snap, k = 0, shift = 0) {
       if (first || snap) {
@@ -266,11 +359,12 @@ export function createFollower(lim: ViewLimits, orbit: OrbitView = REST): Follow
         springStep(fz, z, omega, dt);
       }
       kNow = k;
-      blendFraming(framing.aspect, k, walk, near, mix, framing);
+      reframe(fx.x, k);
       framing.up /= orbit.zoom;
       framing.back /= orbit.zoom;
       followPose(fx.x, fz.x, framing, lim, pose, fx.x + shift * k);
       pose.y += terrainY(fx.x, fz.x);
+      lowerMoon(framing, pose, lim, viewW, viewH);
       orbitPose(pose, fx.x, fz.x, orbit.yaw, lim);
     },
   };

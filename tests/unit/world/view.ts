@@ -1,5 +1,6 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import type { RigPose } from '../../../src/world/rail.ts';
+import { blendFraming, paramsFor, type Framing, type FramingParams } from '../../../src/world/follow.ts';
 import { traceLayout } from './rig.trace.ts';
 
 // What a follow camera pose shows of the closed garden: shared by the enclosure and near framing specs.
@@ -10,6 +11,11 @@ const DEG = Math.PI / 180;
 /** The clamp samples the frame's side edge: its sky angle holds to this much (degrees). */
 const SAMPLED_DEG = 0.1;
 export const blankPose = (): RigPose => ({ x: 0, y: 0, z: 0, pitch: 0, yaw: 0, fov: 0 });
+
+const blankParams = (): FramingParams => ({ up: 0, downDeg: 0, fov: 0, moonAt: 0, at: 0, dx: 0 });
+/** The walking framing for a visitor at x: the beds' framings there (world/follow.ts BED_FRAMINGS). */
+export const walkFraming = (aspect: number, x: number): Framing =>
+  blendFraming(aspect, 0, paramsFor(aspect, false, blankParams(), x), paramsFor(aspect, true, blankParams(), x), blankParams(), {} as Framing);
 
 export function cameraOf(p: RigPose, aspect: number): PerspectiveCamera {
   const cam = new PerspectiveCamera(p.fov, aspect, 0.05, 400);
