@@ -55,7 +55,7 @@ export interface Masonry { stone: Float32Array; base: Float32Array; coping: Floa
  */
 export const STONES = {
   stone: { tile: 'tile/wall', tint: [0.8, 0.74, 0.64] },
-  base: { tile: 'tile/wall-base', tint: [0.62, 0.64, 0.58] },
+  base: { tile: 'tile/wall-base', tint: [0.7, 0.67, 0.6] },
   coping: { tile: 'tile/coping', tint: [1, 0.97, 0.88] },
 } as const satisfies Record<keyof Masonry, { tile: string; tint: readonly [number, number, number] }>;
 
@@ -114,7 +114,25 @@ function block(out: number[], r: Run, xa: number, xb: number, za: number, zb: nu
   out.push(r.x + u * cos + v * sin, ya, r.z - u * sin + v * cos, xb - xa, yb - ya, zb - za, r.yaw);
 }
 
-/** The blocks of every run: stone over a base course of height baseH, coping on walls and caps on piers. */
+/** A pier's shaft is laid in dressed courses about this high, every other one set back by PIER_STEP, so its joints show. */
+const PIER_COURSE = 0.34;
+const PIER_STEP = 0.012;
+/** The coping is laid in stones of this length range, every other one a hair lower and less proud (COPE_STEP). */
+const COPE_LEN = [0.55, 0.95] as const;
+const COPE_STEP = { drop: 0.008, back: 0.01, lap: 0.004 } as const;
+/** A pier cap's weathered top: a lower block set in from the cap's edge. */
+const CAP_TOP = { inset: 0.08, h: 0.045 } as const;
+
+/** A stable share in [0, 1) for the i-th piece of the run starting at x. */
+const share = (i: number, x: number): number => {
+  const v = Math.sin(i * 12.9898 + x * 78.233) * 43758.5453;
+  return v - Math.floor(v);
+};
+
+/**
+ * The blocks of every run: stone over a base course of height baseH, coping on walls and caps on piers. The piers'
+ * dressed shafts and caps go with the coping (the pale dressed stone), the walls' rubble with the stone.
+ */
 export function masonryOf(runs: readonly Run[], baseH: number): Masonry {
   const stone: number[] = [];
   const base: number[] = [];
@@ -123,16 +141,30 @@ export function masonryOf(runs: readonly Run[], baseH: number): Masonry {
     if (r.pier) {
       const p = BASE.proud;
       block(base, r, -p, r.len + p, -r.len - p, p, -SINK, baseH + 0.1);
-      block(stone, r, 0, r.len, -r.len, 0, baseH, r.h);
+      const n = Math.max(1, Math.round((r.h - baseH) / PIER_COURSE));
+      for (let i = 0; i < n; i++) {
+        const k = (i % 2) * PIER_STEP;
+        const y = baseH + ((r.h - baseH) * i) / n;
+        block(coping, r, k, r.len - k, -r.len + k, -k, y, i === n - 1 ? r.h : y + (r.h - baseH) / n + 0.01);
+      }
       const o = CAP.overhang;
       block(coping, r, -o, r.len + o, -r.len - o, o, r.h - 0.02, r.h + CAP.h - 0.02);
+      const c = CAP_TOP.inset;
+      block(coping, r, c, r.len - c, -r.len + c, -c, r.h + CAP.h - 0.03, r.h + CAP.h + CAP_TOP.h - 0.03);
       continue;
     }
     const copeY = r.h - COPING.h / 2;
     if (r.from === 0) block(base, r, 0, r.len, -THICK - BASE.proud, BASE.proud, -SINK, Math.min(baseH, copeY));
     block(stone, r, 0, r.len, -THICK, 0, r.from === 0 ? baseH - BASE.under : r.from, copeY + 0.02);
-    const o = COPING.overhang;
-    block(coping, r, 0, r.len, -THICK - o, o, copeY, r.h + COPING.h / 2);
+    for (let i = 0, a = 0; a < r.len - 1e-4; i++) {
+      const len = COPE_LEN[0] + (COPE_LEN[1] - COPE_LEN[0]) * share(i, r.x + r.z);
+      const b = r.len - (a + len) < COPE_LEN[0] / 2 ? r.len : a + len;
+      const odd = i % 2;
+      const o = COPING.overhang - odd * COPE_STEP.back;
+      const lap = odd * COPE_STEP.lap;
+      block(coping, r, Math.max(0, a - lap), Math.min(r.len, b + lap), -THICK - o, o, copeY, r.h + COPING.h / 2 - odd * COPE_STEP.drop);
+      a = b;
+    }
   }
   return { stone: new Float32Array(stone), base: new Float32Array(base), coping: new Float32Array(coping) };
 }

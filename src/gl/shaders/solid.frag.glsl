@@ -96,6 +96,66 @@ const vec2 HATCH_DARK = vec2(0.012, 0.07);   // lit luma under which the hatchin
 const float PATH_DETAIL = 0.45;
 const float PATH_HUE = 0.3;                    // the share of the tile's own (paper) hue kept: the slab's tint sets its colour
 const vec3 PATH_LAMP = vec3(2.4, 0.45, 0.5);   // gain, the luma it rolls off toward, the share of the lamp's hue kept
+// The garden wall and its base course (slots 0 and 1 off the rock) are laid here as coursed rubble in world space, so no
+// patch of the photo tile ever repeats along a wall: bands of one tall course or two lower ones (BAND_M), stones of
+// their own length (STONE_LEN, a share split in two), rounded at the corners and rolled back toward lime joints
+// (BEVEL_M), so the key gives every stone a lit and a shaded side and the night's raking moon picks out the courses.
+// Every stone takes its own tone, hue and wear, and the sandstone tile (slot 2) only as grain at a place of its own.
+const float BAND_M = 0.46;
+const vec2 STONE_LEN = vec2(1.2, 2.9);   // a stone's length over its course's height
+const float SPLIT = 0.45;                // the share of stones split in two
+const float ROUND_M = 0.07;
+const float JOINT_M = 0.011;             // half the joint
+const float BEVEL_M = 0.09;
+const float BEVEL_TILT = 0.55;
+const float BEVEL_NIGHT = 0.4;          // how much harder the raking moon bends it
+const vec2 WARP = vec2(1.7, 0.045);      // the courses' waver: per metre, metres
+const float BASE_SIZE = 1.35;            // the base course's stones, larger
+const float GRAIN_M = 0.9;               // metres per sandstone tile laid as grain
+const float GRAIN = 0.6;
+const vec3 LIME = vec3(1.2, 1.15, 1.04);
+const float JOINT_DARK = 0.68;
+// The dressed stone (slot 2: copings, piers, caps, the pond rim) keeps this share of its tile's blotches.
+const float DRESSED_DETAIL = 0.5;
+// By day a masonry face turned from the sun takes this much more of the sky, so it sits near half the lit face's value.
+const float SHADE_FILL = 1.0;
+// Water's marks: streaks under the coping (to COPE_Y.y, the full wall's), damp and moss rising unevenly from the foot,
+// higher on the faces turned from the noon sun (NOON: its way across the ground).
+const float DRIP = 0.3;
+const vec2 DAMP_Y = vec2(0.35, 1.3);
+const float DAMP_NORTH = 0.5;
+const float DAMP = 0.3;
+const vec3 MOSS_TINT = vec3(0.4, 0.46, 0.33);
+const vec2 NOON = vec2(-0.707, 0.707);
+vec4 laid(vec2 q, out vec2 dir) {
+  q += (vec2(valueNoise(q * WARP.x + 11.0), valueNoise(q * WARP.x + 23.0)) - 0.5) * 2.0 * WARP.y;
+  float band = floor(q.y / BAND_M);
+  float hb = hash12(vec2(band, 3.7));
+  float y0 = band * BAND_M;
+  float h = BAND_M;
+  if (hb > 0.45) {
+    float s = mix(0.4, 0.6, fract(hb * 9.1)) * BAND_M;
+    if (q.y - y0 < s) h = s; else { y0 += s; h = BAND_M - s; }
+  }
+  float hc = hash12(vec2(y0 * 13.0, 1.9));
+  float len = h * mix(STONE_LEN.x, STONE_LEN.y, hc);
+  float uu = q.x + hc * 31.0;
+  float x0 = floor(uu / len) * len;
+  float w = len;
+  float hs = hash12(vec2(x0 * 3.1, y0 * 7.3));
+  if (hs < SPLIT) {
+    float s = mix(0.35, 0.65, hs / SPLIT) * len;
+    if (uu - x0 < s) w = s; else { x0 += s; w = len - s; }
+  }
+  vec2 half_ = vec2(w, h) * 0.5;
+  vec2 c = vec2(uu - x0, q.y - y0) - half_;
+  float r = min(ROUND_M, min(half_.x, half_.y));
+  vec2 d = abs(c) - half_ + r;
+  vec2 m = max(d, 0.0);
+  dir = m.x + m.y > 0.0 ? normalize(m) * sign(c) : (d.x > d.y ? vec2(sign(c.x), 0.0) : vec2(0.0, sign(c.y)));
+  return vec4(hash12(vec2(x0, y0) * 1.37 + 0.5), r - length(m) - min(max(d.x, d.y), 0.0), w, h);
+}
+
 // Level faces (the floor) keep one tone: their facets only tilt a little and would flicker as a chequer.
 float facetTone(vec3 p) {
   vec3 g = normalize(cross(dFdx(p), dFdy(p)));
@@ -145,6 +205,7 @@ void main() {
   float tone = facetTone(vWorld);
   float layered = strata(vWorld, 1.0 - smoothstep(0.6, 0.9, a.y));
   if (rock > 0.5) tex = mix(tileMean(slot), tex, ROCK_DETAIL) * tone * layered;
+  if (slot == 2 && rock + path < 0.5) tex = mix(tileMean(2), tex, DRESSED_DETAIL);
   if (path > 0.5) {
     tex = mix(tileMean(slot), tex, PATH_DETAIL);
     tex = mix(vec3(luma(tex)), tex, PATH_HUE);
@@ -154,10 +215,52 @@ void main() {
   float wall = float(slot <= 1) * (1.0 - rock) * (1.0 - path) * (1.0 - smoothstep(0.3, 0.6, a.y));
   float wallNight = wall * uEye.z * (1.0 - uDay.x);
   vec2 nxy = tileNormal(slot, uv, dx, dy) * 2.0 - 1.0;
-  n = normalize(n + (t * nxy.x - b * nxy.y) * uTile.y * (1.0 + RAKE_BUMP * wallNight));
+  float u = dot(vWorld, t);
+  vec2 q = vec2(u, -dot(vWorld, b)) / (slot == 1 ? BASE_SIZE : 1.0);
+  vec2 qx = dFdx(q);
+  vec2 qy = dFdy(q);
+  vec3 bend = vec3(0.0);
+  if (slot <= 1 && rock + path < 0.5) {
+    vec2 dir;
+    vec4 st = laid(q, dir);
+    float depth = st.y + (valueNoise(q * 18.0 + st.x * 40.0) - 0.5) * 0.016;
+    float aa = 0.7 * max(length(qx), length(qy));
+    float joint = JOINT_M * mix(0.6, 1.5, valueNoise(q * 9.0));
+    float stone = smoothstep(joint - aa, joint + aa, depth);
+    float roll = 1.0 - smoothstep(0.0, BEVEL_M, depth - joint);
+    vec4 gr = uRect[2];
+    vec2 gs = (gr.zw - gr.xy) * (1.0 - 2.0 * uTile.z);
+    vec2 guv = gr.xy + (gr.zw - gr.xy) * uTile.z + fract((q + hash22(vec2(st.x * 91.0, 7.0)) * 8.0) / GRAIN_M) * gs;
+    vec2 gx = qx / GRAIN_M * gs;
+    vec2 gy = qy / GRAIN_M * gs;
+    vec3 grain = mix(vec3(1.0), textureGrad(uColor[2], guv, gx, gy).rgb / max(tileMean(2), vec3(1e-3)), GRAIN);
+    nxy = textureGrad(uNormal[2], guv, gx, gy).xy * 2.0 - 1.0;
+    float h2 = fract(st.x * 7.13);
+    float h3 = fract(st.x * 31.7);
+    vec3 hue = mix(mix(vec3(1.06, 1.0, 0.9), vec3(0.94, 0.98, 1.04), h2), vec3(0.98, 1.01, 0.95), step(0.82, h3));
+    float tone = mix(0.8, 1.14, st.x) * (0.86 + 0.28 * fbm3(q * 0.3)) * (h3 > 0.92 ? 1.14 : 1.0);
+    vec3 body = tileMean(0) * vTint;
+    albedo = mix(body * LIME * JOINT_DARK, body * hue * tone * grain * mix(1.0, 0.9, roll), stone);
+    float y = vWorld.y;
+    float north = sat(0.5 - 0.5 * dot(normalize(ng.xz + vec2(1e-4, 0.0)), NOON));
+    float streak = smoothstep(0.5, 0.8, valueNoise(vec2(u * 6.0, y * 0.5)));
+    float drip = max(streak * smoothstep(COPE_Y.y - mix(0.3, 1.1, valueNoise(vec2(u * 1.3, 5.0))), COPE_Y.y - 0.05, y),
+      0.6 * smoothstep(COPE_Y.y - 0.2, COPE_Y.y, y));
+    float foot = mix(DAMP_Y.x, DAMP_Y.y, fbm3(vec2(u * 0.5, 0.3))) + DAMP_NORTH * north;
+    float damp = 1.0 - smoothstep(foot - 0.35, foot, y);
+    float moss = sat(damp * smoothstep(0.42, 0.66, fbm3(q * 2.2 + 3.0)) + damp * (1.0 - stone) * 0.7 + drip * north * 0.4);
+    vec4 mr = uRect[3];
+    vec2 ms = (mr.zw - mr.xy) * (1.0 - 2.0 * uTile.z);
+    vec2 muv = mr.xy + (mr.zw - mr.xy) * uTile.z + fract(vec2(u, y) / uTileM[3]) * ms;
+    vec3 mossy = textureGrad(uColor[3], muv, qx / uTileM[3] * ms, qy / uTileM[3] * ms).rgb * MOSS_TINT;
+    albedo = mix(albedo * (1.0 - DRIP * drip - DAMP * damp), mossy, moss * 0.85);
+    bend = (t * dir.x - b * dir.y) * BEVEL_TILT * roll * stone;
+  }
+  n = normalize(n + (t * nxy.x - b * nxy.y) * uTile.y * (1.0 + RAKE_BUMP * wallNight) + bend * (1.0 + BEVEL_NIGHT * wallNight));
 
   vec3 night = nightOf(vWorld);
   vec3 ambient = skyFill(n) * AMBIENT_GAIN * (1.0 + FILL * fillAt(vDepth.x));
+  if (slot <= 2 && rock + path < 0.5) ambient *= 1.0 + SHADE_FILL * uDay.x * (1.0 - sat(2.0 * dot(ng, uMoonDir)));
   vec3 key = keyLight(vWorld, n, mix(KEY_WRAP.x, KEY_WRAP.y, uDay.x));
   vec3 along = vec3(uMoonDir.x, 0.0, uMoonDir.z) * (1.0 - abs(ng.y));
   along = normalize(along - ng * dot(along, ng) + vec3(1e-4, 0.0, 0.0));
@@ -166,7 +269,6 @@ void main() {
   vec3 raked = neutralise(uMoonColor) * sat(dot(n, rake)) * RAKE_GAIN * wallNight;
   key *= 1.0 - wallNight;
   ambient *= 1.0 - RAKE_AMBIENT * wallNight;
-  float u = dot(vWorld, t);
   float plantTop = mix(PLANT_Y.x, PLANT_Y.y, fbm3(vec2(u * 0.45, 1.7)));
   float dapple = mix(0.45, 1.0, valueNoise(vec2(u, vWorld.y) * 3.2));
   raked *= 1.0 - (COPE_Y.z * sq(smoothstep(COPE_Y.x, COPE_Y.y, vWorld.y))
@@ -196,6 +298,8 @@ void main() {
   lit = layerAir(mix(lit, haze, hazed), vDepth.x - vDepth.y, back);
   vec3 hazeHue = mix(vec3(1.0), haze / max(luma(haze), 1e-3), 0.5);
   lit += hazeHue * ROAM_FLOOR * uEye.z * (1.0 - smoothstep(0.0, ROAM_FLOOR_KNEE, luma(lit)));
-  lit = mix(lit, GRAPHITE, GRAZE_INK * (1.0 - smoothstep(GRAZE.x, GRAZE.y, abs(dot(normalize(vNormal), v)))) * (1.0 - hazed));
+  // Not on the dressed and laid stone (slots 0 to 2): a pier's side seen edge-on would ink into a long dark line.
+  float inked = slot <= 2 && rock + path < 0.5 ? 0.0 : GRAZE_INK;
+  lit = mix(lit, GRAPHITE, inked * (1.0 - smoothstep(GRAZE.x, GRAZE.y, abs(dot(normalize(vNormal), v)))) * (1.0 - hazed));
   outColor = vec4(lit, 1.0);
 }

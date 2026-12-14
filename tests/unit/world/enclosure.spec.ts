@@ -175,6 +175,18 @@ test('the solid walls show no two faces in one plane, keep the doorway open and 
   for (const b of [...boxesOf(m.stone), ...boxesOf(m.base)]) expect(b[1]! <= 0 || b[1]! >= DOOR_TOP - 1e-6 || inside([b[0]! + 1e-3, b[1]! - 1e-3, b[2]! + 1e-3], []), 'every block stands in the ground or on stone').toBe(true);
 });
 
+test('the coping is laid stone by stone and every pier in dressed courses under a stepped cap', () => {
+  const runs = enclosureRuns(enc, ground.wall.z, ground.wall.h);
+  const m = masonryOf(runs, enc.baseH);
+  const widths = [];
+  for (let i = 0; i < m.coping.length; i += BLOCK) widths.push(m.coping[i + 3]!);
+  expect(Math.max(...widths), 'no coping stone longer than its longest cut').toBeLessThan(1.26);
+  const piers = runs.filter((r) => r.pier);
+  const courses = piers.reduce((n, r) => n + Math.max(1, Math.round((r.h - enc.baseH) / 0.34)), 0);
+  const walls = runs.filter((r) => !r.pier).reduce((n, r) => n + Math.ceil(r.len / 1.25), 0);
+  expect(widths.length).toBeGreaterThanOrEqual(courses + 2 * piers.length + walls);
+});
+
 /** Moon azimuth per place, read from src/garden/place.ts (PLACE_LIGHT), so the test follows any retune. */
 function moonAzimuths(): Record<string, number> {
   const src = readFileSync(new URL('../../../src/garden/place.ts', import.meta.url), 'utf8');
