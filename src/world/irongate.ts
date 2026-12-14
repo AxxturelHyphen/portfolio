@@ -31,7 +31,7 @@ const CORNER = [[1, 1], [-1, 1], [-1, -1], [1, -1]] as const;
 export function ironGateOf([d0, d1]: readonly [number, number], wallZ: number): GateGeometry {
   const z = wallZ - PIN_IN;
   const y = terrainY((d0 + d1) / 2, z);
-  const hinge: [number, number, number] = [d0 + GAP, d1 - GAP, z];
+  const hinge: [number, number, number, number] = [d0 + GAP, d1 - GAP, z, y];
   const w = (d1 - d0) / 2 - GAP - MEET / 2;
   const bay = (w - 2 * STILE) / (PICKETS + 1);
   const pos: number[] = [];

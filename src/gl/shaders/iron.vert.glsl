@@ -4,7 +4,7 @@ uniform mat4 uViewProj;
 uniform vec4 uCursor;
 uniform float uOpen;   // world/exit.ts push, 0..1
 const float OPEN = 9.0;   // the push is an ease-in cubed: the gate stands open by about half the way to its landing
-uniform vec3 uHinge;   // left pin x, right pin x, pin z
+uniform vec4 uHinge;   // left pin x, right pin x, pin z, threshold y
 
 in vec3 position;
 in float aLeaf;        // -1 left leaf, 1 right leaf

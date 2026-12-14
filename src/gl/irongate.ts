@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, DoubleSide, GLSL3, Mesh, NoBlending, RawShaderMaterial, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, DoubleSide, GLSL3, Mesh, NoBlending, RawShaderMaterial, Vector4 } from 'three';
 import { SHADOW_LAYER, sharedUniforms } from './lights.ts';
 import common from './shaders/common.glsl?raw';
 import lights from './shaders/lights.glsl?raw';
@@ -17,8 +17,8 @@ import fragmentBody from './shaders/iron.frag.glsl?raw';
 export interface GateGeometry {
   /** The shut gate in world space, and per vertex the pin it turns about: -1 left, 1 right. */
   position: Float32Array; leaf: Float32Array; index: Uint32Array;
-  /** The hinge pins: left x, right x and their z. */
-  hinge: [number, number, number];
+  /** The hinge pins: left x, right x, their z, and the threshold's y the rails count from. */
+  hinge: [number, number, number, number];
 }
 
 export function createIronGate(g: GateGeometry, gate: { readonly push: number }, order: number): Mesh {
@@ -31,7 +31,7 @@ export function createIronGate(g: GateGeometry, gate: { readonly push: number },
     glslVersion: GLSL3,
     vertexShader: common + vertexBody,
     fragmentShader: common + lights + fragmentBody,
-    uniforms: { ...sharedUniforms, uOpen: open, uHinge: { value: new Vector3(...g.hinge) } },
+    uniforms: { ...sharedUniforms, uOpen: open, uHinge: { value: new Vector4(...g.hinge) } },
     transparent: true,
     blending: NoBlending,
     side: DoubleSide,
