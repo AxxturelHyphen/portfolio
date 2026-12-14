@@ -6,6 +6,7 @@ import { displayHex } from './colour.ts';
 import { createFilmDrive } from './film.drive.ts';
 import type { FilmExtras } from './film.drive.ts';
 import { halationGain } from './film.drive.ts';
+import { sharedUniforms } from './lights.ts';
 import { createHalation } from './halation.ts';
 import common from './shaders/common.glsl?raw';
 import vertexShader from './shaders/film.vert.glsl?raw';
@@ -120,7 +121,7 @@ export function createFilmPass(renderer: WebGLRenderer, quality: Quality, roam =
   const extras: FilmExtras & {
     uHighlight: { value: Vector3 }; uKaleido: { value: Texture }; uKRect: { value: Vector4[] }; uIntro: { value: number };
     uBoil: { value: number }; uHatch: { value: number }; uMarks: { value: number }; uFringe: { value: number };
-    uDarkPull: { value: number }; uInkKeep: { value: number }; uGrainShape: { value: Vector2 }; uHatchLine: { value: Vector2 };
+    uDarkPull: { value: number }; uDay: typeof sharedUniforms.uDay; uInkKeep: { value: number }; uGrainShape: { value: Vector2 }; uHatchLine: { value: Vector2 };
   } = {
     uScratch: { value: new Vector3() },
     uHalGain: { value: halationGain(roam) },
@@ -133,6 +134,7 @@ export function createFilmPass(renderer: WebGLRenderer, quality: Quality, roam =
     uMarks: { value: look.marks },
     uFringe: { value: look.fringe },
     uDarkPull: { value: look.darkPull },
+    uDay: sharedUniforms.uDay,
     uInkKeep: { value: look.inkKeep },
     uGrainShape: { value: new Vector2(look.grainPx, look.mottle) },
     uHatchLine: { value: new Vector2(look.hatchWidth, look.hatchFill) },

@@ -57,3 +57,19 @@ test('?hour=13: a bright garden under a blue sky, pinned, and the night stays th
   await page.evaluate(() => new Promise((r) => setTimeout(r, 1500)));
   expect(await hourNow(page)).toBe(13);
 });
+
+test('?hour=19.5 is dusk, not night: the sky over the wall is warmer, and the night sky is ink blue, never violet', async ({ page, jardin }) => {
+  test.setTimeout(120_000);
+  // The first visit's name plate would cover the phone's sky.
+  await page.addInitScript(() => sessionStorage.setItem('jardin.welcome', '1'));
+  await enterRoam(jardin, '#/b/puerta', {});
+  const night = await means(page);
+  const ink = `night sky ${[night.skyR, night.skyG, night.skyB].map(Math.round).join(' ')}`;
+  expect(night.skyG, ink).toBeGreaterThanOrEqual(night.skyR);
+  expect(night.skyB, ink).toBeGreaterThan(night.skyG + 15);
+
+  await enterRoam(jardin, '#/b/puerta', { hour: '19.5' });
+  const dusk = await means(page);
+  const warm = (m: Means): number => m.skyR - m.skyB;
+  expect(warm(dusk), `dusk sky ${[dusk.skyR, dusk.skyG, dusk.skyB].map(Math.round).join(' ')}, ${ink}`).toBeGreaterThan(warm(night) + 20);
+});

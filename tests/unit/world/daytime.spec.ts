@@ -45,8 +45,8 @@ test('the night keyframe is the old lantern night, constant for constant', () =>
   close(p.key, lin('#b3aacb', 1.15));
   close(p.rim, lin('#c9c4d8', 0.65));
   close(p.haze, lin('#2a2940'));
-  close(p.skyTop, lin('#141a46'));
-  close(p.skyHorizon, lin('#3f528a'));
+  close(p.skyTop, lin('#101a3a'));
+  close(p.skyHorizon, lin('#2c4466'));
   close(p.ambient, lin('#424554'));
   close(p.bounce, lin('#424554', 0.8));
   close(p.shadow, lin('#261e3d'));
@@ -104,4 +104,19 @@ test('dawn reads as early morning, not noon: a warmer key over a dimmer, cooler 
   expect(warmth(dawn.key)).toBeGreaterThan(warmth(noon.key) * 1.3);
   expect(dawn.ambient[1]).toBeLessThan(noon.ambient[1] * 0.8);
   expect(dawn.skyTop[1] + dawn.skyHorizon[1]).toBeLessThan(noon.skyTop[1] + noon.skyHorizon[1]);
+});
+
+test('dusk is its own moment: an afterglow, no moon yet, the lanterns half up, and an ink sky that never turns violet', () => {
+  const dusk = paletteAt(19.5, createPalette());
+  expect(dusk.glow).toBeGreaterThan(0.5);
+  expect(dusk.nightSky).toBeLessThan(0.35);
+  expect(dusk.lampPool).toBeGreaterThan(0.4);
+  expect(dusk.lampPool).toBeLessThan(0.75);
+  expect(dusk.sunDisc).toBe(0);
+  const p = createPalette();
+  for (let h = 19; h <= 29; h += 0.25) {
+    const [r, g, b] = paletteAt(h, p).skyTop;
+    expect(g, `sky top at ${h}`).toBeGreaterThan(r);
+    expect(b, `sky top at ${h}`).toBeGreaterThan(g);
+  }
 });

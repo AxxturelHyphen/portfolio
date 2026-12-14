@@ -61,11 +61,11 @@ interface Key { hour: number; p: DayPalette }
 /**
  * The lantern night: the free-roam constants of gl/lights.ts (moon key #b3aacb x 1.15, rim #c9c4d8 x 0.65, roam haze
  * #2a2940 at 0.03, lamp #f8a946 x 5.8, invites #f5c584 x 5.0, fireflies #ffb766 x 1.4 as gains of 1) and the Rosaleda
- * roam dusk of garden/place.ts (sky #141a46 / #3f528a, ambient #424554, shadow #261e3d).
+ * roam night of garden/place.ts (ink blue sky #101a3a / #2c4466, never violet; ambient #424554, shadow #261e3d).
  */
 export const NIGHT: DayPalette = {
-  skyTop: linearOf('#141a46'),
-  skyHorizon: linearOf('#3f528a'),
+  skyTop: linearOf('#101a3a'),
+  skyHorizon: linearOf('#2c4466'),
   ambient: linearOf('#424554'),
   bounce: linearOf('#424554', 0.8),
   shadow: linearOf('#261e3d'),
@@ -88,18 +88,19 @@ export const NIGHT: DayPalette = {
 };
 
 /**
- * Dawn: a clear deep blue going down to a gold band over the wall (sky.frag.glsl SUNRISE), the sun just up on the right,
+ * Dawn: a clear deep blue going down to a gold band over the wall (sky.frag.glsl SUNRISE), the sun just up right of
+ * centre and low, under the top-right buttons on no screen,
  * its low warm key against a dim cool slate fill, clean air, the lanterns low. The sky sits darker than the day's so
  * its blue survives the film's pale grade.
  */
 const DAWN: DayPalette = {
   skyTop: linearOf('#1f4fa3'),
   skyHorizon: linearOf('#5d93c2'),
-  ambient: linearOf('#4f6086'),
-  bounce: linearOf('#5a4632'),
-  shadow: linearOf('#33405e'),
-  haze: linearOf('#a9bccc'),
-  hazeDensity: 0.005,
+  ambient: linearOf('#44557a'),
+  bounce: linearOf('#4a3a2a'),
+  shadow: linearOf('#26304a'),
+  haze: linearOf('#8fa4b8'),
+  hazeDensity: 0.003,
   key: linearOf('#ffc488', 2.3),
   keyDir: unit(0.7, 0.3, 0.62),
   rim: linearOf('#ffc890', 0.6),
@@ -112,19 +113,19 @@ const DAWN: DayPalette = {
   nightSky: 0.05,
   glow: 0.9,
   sunDisc: 0.9,
-  sunAz: 26,
-  sunEl: 0.45,
+  sunAz: 12,
+  sunEl: 0.35,
 };
 
 /** Day: a storybook blue with a warm pale band over the wall, a warm high sun from the upper left, blue shade. */
 const DAY: DayPalette = {
   skyTop: linearOf('#3a76c4'),
   skyHorizon: linearOf('#8fb6dc'),
-  ambient: linearOf('#6f7f9c'),
-  bounce: linearOf('#806a48'),
-  shadow: linearOf('#4a4048'),
-  haze: linearOf('#a9b8c8'),
-  hazeDensity: 0.006,
+  ambient: linearOf('#5d6c88'),
+  bounce: linearOf('#6a5638'),
+  shadow: linearOf('#302a34'),
+  haze: linearOf('#90a2b6'),
+  hazeDensity: 0.003,
   key: linearOf('#ffeccb', 2.3),
   keyDir: unit(-0.5, 0.72, 0.5),
   rim: linearOf('#fff4dc', 0.35),
@@ -148,8 +149,8 @@ const GOLDEN: DayPalette = {
   ambient: linearOf('#7a7c9a'),
   bounce: linearOf('#8a6038'),
   shadow: linearOf('#4a3e52'),
-  haze: linearOf('#c8bfb4'),
-  hazeDensity: 0.01,
+  haze: linearOf('#b0a89e'),
+  hazeDensity: 0.006,
   key: linearOf('#ffdcab', 2.0),
   keyDir: unit(-0.75, 0.4, 0.42),
   rim: linearOf('#ffd7a0', 0.55),
@@ -166,34 +167,37 @@ const GOLDEN: DayPalette = {
   sunEl: 0.6,
 };
 
-/** Dusk: the sun gone under the wall, a rose and amber afterglow under violet, the lanterns coming up. */
+/**
+ * Dusk: its own moment, not an early night. The sun is under the wall and leaves a warm amber band over it beneath an
+ * ink blue that deepens upward; no moon or stars yet (they come up with the night), the lanterns half lit.
+ */
 const DUSK: DayPalette = {
-  skyTop: linearOf('#262a66'),
-  skyHorizon: linearOf('#b98580'),
-  ambient: linearOf('#5a5878'),
-  bounce: linearOf('#5a4038'),
-  shadow: linearOf('#2e2650'),
-  haze: linearOf('#6a5a78'),
-  hazeDensity: 0.026,
-  key: linearOf('#e8a07a', 0.9),
+  skyTop: linearOf('#1c2d58'),
+  skyHorizon: linearOf('#3e6078'),
+  ambient: linearOf('#55596c'),
+  bounce: linearOf('#5a3e2a'),
+  shadow: linearOf('#2a2c44'),
+  haze: linearOf('#7a6858'),
+  hazeDensity: 0.018,
+  key: linearOf('#f0a068', 0.9),
   keyDir: unit(-0.82, 0.3, 0.2),
-  rim: linearOf('#e8b4a0', 0.6),
-  place: 0.35,
+  rim: linearOf('#f0b890', 0.6),
+  place: 0.15,
   day: 0.4,
   shadowSide: -0.35,
-  lampPool: 0.65,
-  invite: 0.75,
-  fireflies: 0.6,
-  nightSky: 0.35,
-  glow: 0.7,
+  lampPool: 0.45,
+  invite: 0.6,
+  fireflies: 0.4,
+  nightSky: 0,
+  glow: 1,
   sunDisc: 0,
-  sunAz: -40,
+  sunAz: -30,
   sunEl: -0.25,
 };
 
 /**
- * Hours on the 24 h axis, at the real-time pace of core/motion.ts DAY (2.4 h a minute): daylight 7.2 to 16.8, dusk to
- * 19.2, night to 4.8, dawn to 7.2. Night is held from 19.8 to 4.4.
+ * Hours on the 24 h axis, at the real-time pace of core/motion.ts DAY (2.4 h a minute): daylight 7.2 to 16.8, a long
+ * dusk to about 20 (19.5 is still dusk), night to 4.8, dawn to 7.2. Night is held from 20.5 to 4.4.
  */
 const KEYS: readonly Key[] = [
   { hour: 4.4, p: NIGHT },
@@ -201,8 +205,8 @@ const KEYS: readonly Key[] = [
   { hour: 8.4, p: DAY },
   { hour: 12.6, p: DAY },
   { hour: 15.8, p: GOLDEN },
-  { hour: 18.0, p: DUSK },
-  { hour: 19.8, p: NIGHT },
+  { hour: 19.0, p: DUSK },
+  { hour: 20.5, p: NIGHT },
 ];
 
 export const wrapHour = (h: number): number => ((h % 24) + 24) % 24;

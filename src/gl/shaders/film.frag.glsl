@@ -30,6 +30,7 @@ uniform vec3 uHighlight;   // warm highlight tint (#f3e6cf), display
 uniform float uFringe;     // red/blue fringe at the corners, px at 1080p
 uniform vec2 uGrainShape;  // grain cell in px at 1080p, std of the slow mottle
 uniform float uDarkPull;   // the lows pulled toward the black point: mortar and leaf shade read as dark ground
+uniform vec4 uDay;         // x: daylight (gl/lights.ts), 0 at night
 
 in vec2 vUv;
 out vec4 fragColor;
@@ -59,6 +60,10 @@ const float VIVID_TO = 0.65;          // and where it is gone: the hero rose kee
 const vec3 DEEP = vec3(0.9, 0.9, 1.0);    // the hue the darks sink into: a cool neutral, stone recedes by value, not by hue
 const float DEEP_AMOUNT = 0.3;        // share of the deep hue in the lows; mids and highlights keep the plate hue
 const float DEEP_TOP = 0.32;          // display luma where the deep shadow hue has faded out
+// By day the blacks go deep: the lifted black mostly drops and the lows pull harder, so sunlit shade reads as ink, not
+// mid grey. At night (day 0) the grade is the night's own.
+const float DAY_LIFT_CUT = 0.7;
+const float DAY_PULL = 0.42;
 const vec3 BAR_COLOR = vec3(0.090, 0.071, 0.055);
 const vec3 BAR_EDGE = vec3(0.545, 0.400, 0.227);
 const float GATE_JUMP = 0.004;
@@ -116,7 +121,7 @@ vec3 tint(vec3 c) {
   c = max(vec3(y) + (c - y) * mix(1.0, CHROMA, plain), 0.0);
   float low = 1.0 - smoothstep(0.0, DEEP_TOP, y);
   c = mix(c, y * DEEP / luma(DEEP), low * DEEP_AMOUNT * plain);
-  return c * (1.0 - uDarkPull * low);
+  return c * (1.0 - mix(uDarkPull, DAY_PULL, uDay.x) * low);
 }
 
 vec2 clampUV(sampler2D tex, vec2 uv) {
@@ -212,7 +217,8 @@ vec3 picture(vec2 uv, float k1080) {
     hue += t.w * t.z * exp(-d * d);
   }
   if (abs(hue) > 1e-4) col = hueRotate(col, hue);
-  col = uLift + col * (1.0 - uLift);
+  vec3 lift = uLift * (1.0 - DAY_LIFT_CUT * uDay.x);
+  col = lift + col * (1.0 - lift);
 
   return col;
 }

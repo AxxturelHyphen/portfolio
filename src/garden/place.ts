@@ -44,28 +44,28 @@ const GROUND_MARGIN = { x: 14, far: 40, near: 16 } as const;
 const BOARD = { sprite: 'sh/board', labelAt: 0.82 } as const;
 
 /**
- * Ambients are cool neutrals per place (violet lives in the sky only); shadows keep the ART.md section 1 colours.
+ * Ambients are cool neutrals per place (the skies are ink blue, never violet); shadows keep the ART.md section 1 colours.
  * Moon [azimuth, elevation] per place puts it where the key frame wants it: Estanque high over the pond to the right of
  * the peacock (S04 at x 70, y 22), Salida over the far fields left of the trunk (x 33, y 4). All sit clear of the wall
  * top. The overview has its own.
  */
 const PLACE_LIGHT: Readonly<Record<BedId, PlaceLight>> = {
-  puerta: { skyTop: '#16193d', skyHorizon: '#3e4c74', ambient: '#5f646c', shadow: '#2b2130', shadowLength: 0.6, moon: [-10, 15] },
-  rosaleda: { skyTop: '#151838', skyHorizon: '#38466e', ambient: '#363b44', shadow: '#261e3d', shadowLength: 0.5, moon: [-6, 12] },
-  estanque: { skyTop: '#101338', skyHorizon: '#2c3058', ambient: '#151a26', shadow: '#16163d', shadowLength: 0.9, moon: [-5, 19] },
-  semillero: { skyTop: '#101338', skyHorizon: '#2c3058', ambient: '#1f2329', shadow: '#1b1528', shadowLength: 0.3, moon: [-8, 10] },
-  gruta: { skyTop: '#101338', skyHorizon: '#2c3058', ambient: '#312c1c', shadow: '#1d1710', shadowLength: 0.3, moon: [-8, 6] },
-  salida: { skyTop: '#16193d', skyHorizon: '#3c4870', ambient: '#2e333d', shadow: '#2a1c38', shadowLength: 1.1, moon: [-8, 5.6] },
+  puerta: { skyTop: '#121c3e', skyHorizon: '#2e4668', ambient: '#5f646c', shadow: '#2b2130', shadowLength: 0.6, moon: [-10, 15] },
+  rosaleda: { skyTop: '#111b3c', skyHorizon: '#2c4466', ambient: '#363b44', shadow: '#261e3d', shadowLength: 0.5, moon: [-6, 12] },
+  estanque: { skyTop: '#0e1734', skyHorizon: '#243a5a', ambient: '#151a26', shadow: '#16163d', shadowLength: 0.9, moon: [-5, 19] },
+  semillero: { skyTop: '#0e1734', skyHorizon: '#243a5a', ambient: '#1f2329', shadow: '#1b1528', shadowLength: 0.3, moon: [-8, 10] },
+  gruta: { skyTop: '#0e1734', skyHorizon: '#243a5a', ambient: '#312c1c', shadow: '#1d1710', shadowLength: 0.3, moon: [-8, 6] },
+  salida: { skyTop: '#121c3e', skyHorizon: '#2e4668', ambient: '#2e333d', shadow: '#2a1c38', shadowLength: 1.1, moon: [-8, 5.6] },
 };
 /**
  * Free roam's dusk (cook/ROAM_LOOK.md B): the walker sees each bed from 7 to 14 m, so the rail's night ambients left two
  * thirds of the frame under luma 45. Under roam the ambients sit at a blue hour, low enough that the lanterns' pools
- * lead (the far lawn and wall about a third under the first dusk pass), and every sky gets a blue-violet band over the
- * wall, kept clear of rose so the film grade cannot turn it magenta; the shadows and moons stay the rail's. A later pass
+ * lead (the far lawn and wall about a third under the first dusk pass), and every sky is one ink blue, its green kept
+ * over its red so the film grade cannot turn it violet; the shadows and moons stay the rail's. A later pass
  * lifted the ambients a step (still a blue hour, not a golden one) so the lawn and the flowers read between the
  * lanterns. The grotto's rock takes a dim night blue, so the carried lantern lights it.
  */
-const ROAM_SKY = { skyTop: '#141a46', skyHorizon: '#3f528a' } as const;
+const ROAM_SKY = { skyTop: '#101a3a', skyHorizon: '#2c4466' } as const;
 const ROAM_DUSK: Readonly<Partial<Record<BedId, Pick<PlaceLight, 'skyTop' | 'skyHorizon' | 'ambient'>>>> = {
   puerta: { ...ROAM_SKY, ambient: '#4d505a' },
   rosaleda: { ...ROAM_SKY, ambient: '#424554' },
