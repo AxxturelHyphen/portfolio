@@ -39,7 +39,8 @@ const float ROAM_HAZE_START = 7.0;                   // free roam sees the wall 
 const float DECAL_SOFT_BIAS = 3.5;                    // alpha from about mip 3: 30 to 70 px soft
 const float DECAL_COVERAGE = 3.0;                     // sparse plants still cast a readable patch
 const float CONTACT = 0.55;                           // the darker line where the paper meets the ground
-const vec3 FOOT_AO = vec3(0.75, 0.28, 0.7);            // free roam: occlusion round the foot, depth, reach (share of the decal), the soft patch across the plant's width
+const vec3 FOOT_AO = vec3(0.6, 0.14, 0.45);            // free roam: occlusion round the foot, depth, reach (share of the decal), the soft patch across the plant's width
+const vec3 CONTACT_BROWN = vec3(0.044, 0.024, 0.012);  // #3b2a1e: the foot's shade is warm earth, and by day the cast decal too
 const float EDGE_LIGHT = 0.55;
 const float EDGE_DARK = 0.38;
 const vec3 PAPER_RIM = vec3(0.815, 0.716, 0.597);    // #e9dccb pale paper edge, linear
@@ -230,8 +231,10 @@ vec4 decal() {
   float mid = (vUV.x - vRect.x) / max(size.x, 1e-5) * 2.0 - 1.0;
   float under = max(foot, FOOT_AO.z * sat(1.0 - mid * mid));
   float contact = foot * CONTACT * (1.0 - smoothstep(0.0, 0.06, abs(vDecal))) + under * FOOT_AO.x * uEye.z * exp(-sq(vDecal / FOOT_AO.y));
-  float op = (uShadowDir.w * sat(a * DECAL_COVERAGE) * pow(1.0 - vDecal, 1.4) + contact) * vTint.a * uReveal;
-  return vec4(neutralise(uShadowColor) * 0.5 * op, op);
+  float cast = uShadowDir.w * sat(a * DECAL_COVERAGE) * pow(1.0 - vDecal, 1.4);
+  float op = (cast + contact) * vTint.a * uReveal;
+  vec3 shade = mix(neutralise(uShadowColor), CONTACT_BROWN, max(uDay.x, contact / max(cast + contact, 1e-4)));
+  return vec4(shade * 0.5 * op, op);
 }
 
 void main() {

@@ -17,15 +17,18 @@ import { SHADOW_LAYER, shadowSide, sharedUniforms } from './lights.ts';
  * signed strength crosses zero at dusk and dawn, where the map switches from one to the other.
  */
 const SIZE = 512;
-/** Half the downward field of view: tan 75 degrees reaches 3.4 m round a flame at hand height, the carried pool's reach. */
-const SPREAD = 1 / Math.tan((75 * Math.PI) / 180);
-/** Batches whose ground box lies farther than this from the flame cast nothing the map holds: they are not drawn. */
-const REACH = 3.6;
+/** Half the downward field of view: tan 65 degrees reaches about 1.5 m round the low flame, past the carried pool (lights.glsl LAMP_REACH). */
+const SPREAD = 1 / Math.tan((65 * Math.PI) / 180);
+/** Batches whose ground box lies farther than this from the flame cast nothing into the pool: they are not drawn. */
+const REACH = 2;
 const NEAR = 0.05;
 const FAR = 3;
 const BYTES = SIZE * SIZE * 8;
-/** The sun's frame: half its width round the visitor, half its depth along the sun, and the batches it draws (m). */
-const SUN = { half: 7, depth: 12, reach: 8.5 } as const;
+/**
+ * The sun's frame: half its width round the visitor, half its depth along the sun, and the batches it draws (m); `gain`
+ * lifts the day's shadow strength (daytime.ts shadowSide), so posts and plants cast a readable shade from early morning.
+ */
+const SUN = { half: 7, depth: 12, reach: 8.5, gain: 2.5 } as const;
 
 export interface LanternShadow {
   /** Draws the map before the scene, or turns the shadow off (the lantern dark, the low tier). No allocation. */
@@ -111,7 +114,7 @@ export function createLanternShadow(renderer: WebGLRenderer, scene: Scene, camer
       u.uShadowPass.value = 0;
       u.uViewProj.value.copy(view);
       u.uShadowMap.value = target.depthTexture;
-      u.uShadowOn.value.set(sun ? 0 : -side, sun ? side : 0);
+      u.uShadowOn.value.set(sun ? 0 : -side, sun ? Math.min(1, side * SUN.gain) : 0);
     },
   };
 }

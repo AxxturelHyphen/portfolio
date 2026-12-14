@@ -86,19 +86,20 @@ vec3 leafKeyLit(vec3 albedo, vec3 light, float leaf) {
   return mix(keyLit(albedo, light), albedo * luma(light) * LEAF_KEY, leaf);
 }
 
-// A lantern's throw: a soft core windowed to zero at its reach (3.8 m round the carried one, shorter upward), with
-// the faint darker rays of the lantern's corner posts, so the pool reads as thrown light, never as a disc. Standing
-// lanterns throw smaller, dimmer pools (STAND_GAIN), so the carried one leads and the rest read as lamps along the beds.
-const vec3 LAMP_REACH = vec3(3.8, 2.1, 3.8);
-const vec3 STAND_REACH = vec3(3.1, 1.8, 3.1);
+// A lantern's throw: a round pool from its own flame, windowed to zero at its reach, with the faint darker rays of the
+// lantern's corner posts, so the pool reads as thrown light, never as a disc or a band along the wall. The carried one
+// is hand-lantern size (LAMP_REACH m) with a firmer edge and a warmer core (LAMP_WARM); standing lanterns throw smaller,
+// dimmer, softer pools (STAND_GAIN), so the carried one leads and the rest read as lamps along the beds.
+const float LAMP_REACH = 1.2;
+const float STAND_REACH = 1.15;
 const float STAND_GAIN = 0.85;
-const float LAMP_CORE = 1.5;
+const vec3 LAMP_WARM = vec3(1.0, 0.86, 0.66);
+const float LAMP_CORE = 1.2;
 const float LAMP_POSTS = 0.22;
-float lampFall(vec3 d, vec3 reach) {
-  vec3 e = d / reach;
-  float q = dot(e, e);
+float lampFall(vec3 d, float reach, float edge) {
+  float q = dot(d, d) / (reach * reach);
   float posts = 1.0 - LAMP_POSTS * pow(abs(sin(2.0 * atan(d.z, d.x + 1e-4) + 0.4)), 6.0) * sat(q * 8.0);
-  return sq(sat(1.0 - q)) / (1.0 + LAMP_CORE * q) * posts;
+  return pow(sat(1.0 - q), edge) / (1.0 + LAMP_CORE * q) * posts;
 }
 // Amber light from the lanterns on a surface at p with normal n, strongest on the sides that face the flame.
 // The carried lantern's own base shades the ground straight below it: a soft dark dot inside its pool.
@@ -137,19 +138,23 @@ float sunShadow(vec3 p) {
   if (edge > SUN_EDGE.y || s.z > 1.0) return 1.0;
   return mix(1.0, shadowTaps(s), uShadowOn.y * (1.0 - smoothstep(SUN_EDGE.x, SUN_EDGE.y, edge)));
 }
-// The key on a face with normal n at p: the moon's soft light at night, the sun's with its shadow by day.
-vec3 keyLight(vec3 p, vec3 n, float wrap) { return neutralise(uMoonColor) * wrapLight(dot(n, uMoonDir), wrap) * sunShadow(p); }
+// The key on a face with normal n at p: the moon's soft light at night, the sun's with its shadow by day. A cast shadow
+// also hides part of the sky over it (SUN_SKY of the ambient), so it reads on the ground as shade, not a blue tint.
+const float SUN_SKY = 0.3;
+vec3 keyLight(vec3 p, vec3 n, float wrap) {
+  float sun = sunShadow(p);
+  return neutralise(uMoonColor) * wrapLight(dot(n, uMoonDir), wrap) * sun - neutralise(uAmbient) * SUN_SKY * (1.0 - sun);
+}
 vec3 lampLightsGain(vec3 p, vec3 n, float carried) {
-  float c = 0.0;
+  vec3 c = vec3(0.0);
   for (int i = 0; i < 6; i++) {
     if (uLamp[i].w <= 0.0) continue;
     vec3 dl = uLamp[i].xyz - p;
-    vec3 reach = i == 0 ? LAMP_REACH : STAND_REACH;
-    vec3 e = dl / reach;
-    if (dot(e, e) >= 1.0) continue;   // outside the pool: lampFall is 0 there
-    float l = uLamp[i].w * (i == 0 ? carried : STAND_GAIN) * lampFall(dl, reach) * wrapLight(dot(n, normalize(dl + vec3(0.0, 1e-3, 0.0))), 0.5);
+    float reach = i == 0 ? LAMP_REACH : STAND_REACH;
+    if (dot(dl, dl) >= reach * reach) continue;   // outside the pool: lampFall is 0 there
+    float l = uLamp[i].w * (i == 0 ? carried : STAND_GAIN) * lampFall(dl, reach, i == 0 ? 1.0 : 2.0) * wrapLight(dot(n, normalize(dl + vec3(0.0, 1e-3, 0.0))), 0.5);
     if (i == 0) l *= (1.0 - LAMP_FOOT_DARK * (1.0 - smoothstep(LAMP_FOOT.y, LAMP_FOOT.x, length(dl.xz))) * step(0.3, dl.y)) * lampShadow(p, dl);
-    c += l;
+    c += l * (i == 0 ? LAMP_WARM : vec3(1.0));
   }
   return uLampColor * c * uDay.y;
 }
