@@ -52,13 +52,12 @@ function links(p: Project, s: Lookup, g: Gaps): string {
 function media(p: Project, l: Lang, s: Lookup, g: Gaps): string {
   const shown = p.media.filter((m) => !g.omit(m.src));
   if (shown.length === 0) return '';
-  const items = shown.map((m, i) => {
+  const items = shown.map((m) => {
     if (isFill(m.src)) return `<p class="c-media-fill">${esc(s(`media.${m.type}`))}: ${g.text(m.src)}</p>`;
     const alt = esc(m.alt[l]);
     const src = esc(m.src);
-    const load = i === 0 ? 'eager' : 'lazy';
     return m.type === 'image'
-      ? `<img class="c-media-item" src="${src}" alt="${alt}" loading="${load}" decoding="async" data-media>`
+      ? `<img class="c-media-item" src="${src}" alt="${alt}" loading="lazy" decoding="async" data-media>`
       : `<video class="c-media-item" src="${src}" aria-label="${alt}" controls preload="none" playsinline></video>`;
   });
   return part('c-media', s('project.media'), `<div class="c-media-list">${items.join('')}</div>`);

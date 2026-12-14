@@ -93,6 +93,7 @@ function gardenFailed(err: unknown, broken: boolean): void {
     gardenRun = 'none';
     gardenChunk = null;
   }
+  herbario?.toggleAttribute('data-layer-hidden', false);
   machine.send({ type: 'SET_MODE', mode: 'herbario' });
   toggles?.setMode(machine.state.mode, false);
 }
@@ -187,6 +188,8 @@ herbario?.addEventListener('click', (e) => {
 
 /** Until the garden chunk takes the layers over (ui/mode.ts), a Herbario start keeps the world layer inert. */
 if (mode === 'herbario') document.getElementById('world')?.toggleAttribute('inert', true);
+/** A garden start skips the hidden Herbario's layout at once, so its lazy specimens never join the first load. */
+else herbario?.toggleAttribute('data-layer-hidden', true);
 
 loop.start();
 if (machine.state.intent.k === 'bed') document.getElementById(`b-${machine.state.intent.bed}`)?.scrollIntoView();

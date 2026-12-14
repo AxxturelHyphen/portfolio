@@ -1,5 +1,5 @@
 import type { Texture } from 'three';
-import { loadAtlas, uploadTexture } from '../gl/ktx2.ts';
+import { loadTexture, uploadTexture } from '../gl/ktx2.ts';
 import type { GlGfx } from '../gl/renderer.ts';
 import { fetchManifest } from '../world/bed.ts';
 
@@ -23,11 +23,10 @@ export function createIntroDrive(gfx: GlGfx, variant: 'hi' | 'lo'): IntroDrive {
   void (async () => {
     const m = await fetchManifest('intro', abort.signal);
     if (MOTIFS.some((id) => m.sprites[id] === undefined)) return;
-    const tex = await loadAtlas(gfx, m, variant, abort.signal);
-    for (const n of tex.normal) n.dispose();
-    for (let i = 1; i < tex.color.length; i++) tex.color[i]?.dispose();
-    const first = tex.color[0];
-    if (first === undefined) return;
+    const name = m.pages[0]?.color[variant];
+    if (name === undefined) return;
+    // Only the first colour page: the kaleidoscope reads no normals and no other page.
+    const first = await loadTexture(gfx, name, 'color', abort.signal);
     if (done) {
       first.dispose();
       return;

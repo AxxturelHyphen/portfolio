@@ -196,7 +196,8 @@ export function createGarden(d: GardenDeps & { kit: StreamKit; rig: GardenRig; r
     slotEvents(s, prev, entered?.behaviourHooks ?? null);
   });
 
-  const ready = loadOverview().then(loadShared);
+  /** Free roam never shows the overview cards (update), so their atlas is not fetched there. */
+  const ready = (roam === null ? loadOverview() : Promise.resolve()).then(loadShared);
 
   /** The shared atlas (ground kit, lanterns, boards, vignettes): always resident; the grass clumps draw from it. */
   async function loadShared(): Promise<void> {
