@@ -37,6 +37,8 @@ export interface SoundControl {
   setGarden(shown: boolean): void;
   /** A project is open over the garden. */
   setDuck(duck: boolean): void;
+  /** The day's light, 0 at night to 1 at noon. */
+  day(d: number): void;
   /** The visitor stands at (x, z). */
   hear(x: number, z: number): void;
   /** The cat calls: a meow when activated, a chirp when it catches up with the visitor. */
@@ -69,6 +71,7 @@ export function createSoundControl<C extends ContextLike>(d: SoundDeps<C>): Soun
   let callWanted: CatCall | null = null;
   let x = Number.NaN;
   let z = Number.NaN;
+  let light = 0;
   let sleep: ReturnType<typeof setTimeout> | undefined;
 
   const wanted = (): boolean => on && garden && !d.doc.hidden;
@@ -117,6 +120,7 @@ export function createSoundControl<C extends ContextLike>(d: SoundDeps<C>): Soun
     d.loadEngine(c).then(
       (e) => {
         engine = e;
+        e.day(light);
         if (!Number.isNaN(x)) e.hear(x, z);
         apply(FADE_IN_S);
         if (callWanted !== null) e.cat(callWanted);
@@ -147,6 +151,10 @@ export function createSoundControl<C extends ContextLike>(d: SoundDeps<C>): Soun
       if (next === duck) return;
       duck = next;
       apply(1);
+    },
+    day(d) {
+      light = d;
+      if (engine !== null) engine.day(d);
     },
     hear(atX, atZ) {
       x = atX;

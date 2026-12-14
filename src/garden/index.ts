@@ -386,7 +386,7 @@ export function startGarden(host: GardenHost): GardenRuntime {
     machine.send({ type: 'GARDEN_READY' });
     pace.ready();
     startSound({ machine, loop, q, tier: quality.tier, map: soundMapOf(world, SCENES), pets: petSlotsOf(SCENES), visitor: roam?.pos ?? null,
-      steps: () => lantern?.steps ?? 0, path: world.ground.path, cameraX: () => rig.pose.x, proxies: host.proxies });
+      steps: () => lantern?.steps ?? 0, path: world.ground.path, cameraX: () => rig.pose.x, proxies: host.proxies, hour: () => daylight.hour });
     void quality.probe();
   });
 

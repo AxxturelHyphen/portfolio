@@ -2522,6 +2522,21 @@
    ]
   },
   {
+   "id": "ia-aporee-55334-morning-birdsong-cranleigh",
+   "title": "Morning birdsong, mid/side (Cranleigh, UK)",
+   "creator": "johnmagner",
+   "license": "PD",
+   "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+   "attribution": "Morning birdsong, mid/side (Cranleigh, UK), johnmagner, via Internet Archive, Public Domain Mark 1.0",
+   "sourceUrl": "https://archive.org/details/aporee_55334_63232",
+   "changes": [
+    "trimmed"
+   ],
+   "usedIn": [
+    "sound:birds"
+   ]
+  },
+  {
    "id": "ia-aporee-58600-spring-source-grzybowska",
    "title": "Water source, Dolina Grzybowska (Zabierzow, Poland)",
    "creator": "Piotrek Zyla",

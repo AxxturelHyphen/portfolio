@@ -135,3 +135,38 @@ test('sound: a click on the cat meows once, every time', async ({ page, jardin }
   await expect.poll(saws, { message: 'a later click meows again' }).toBe(2);
   expect(jardin.errors).toEqual([]);
 });
+
+/** Every level a bed or voice is steered to (AudioParam.setTargetAtTime), recorded from the first line of the page. */
+async function recordTargets(page: Page): Promise<() => Promise<number[]>> {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __targets: number[] };
+    w.__targets = [];
+    const base = AudioParam.prototype.setTargetAtTime;
+    AudioParam.prototype.setTargetAtTime = function (v: number, t: number, k: number) {
+      w.__targets.push(v);
+      return base.call(this, v, t, k);
+    };
+  });
+  return () => page.evaluate(() => (window as unknown as { __targets: number[] }).__targets);
+}
+
+const BIRDS = 0.18;
+
+for (const [hour, birds] of [[13, true], [0, false]] as const) {
+  test(`sound: the day birds follow the day (hour ${hour})`, async ({ page, jardin }) => {
+    const targets = await recordTargets(page);
+    const fetched: string[] = [];
+    page.on('request', (r) => {
+      if (/\/audio\/.+\.webm$/.test(r.url())) fetched.push(r.url());
+    });
+    await page.goto(`./?mode=garden&hour=${hour}#/`);
+    await gardenReady(page);
+    expect(fetched, 'nothing before the first click').toEqual([]);
+    await tap(page);
+    await expect.poll(() => fetched.some((u) => u.includes('birdsong'))).toBe(true);
+    await page.waitForTimeout(1500);
+    const heard = (await targets()).some((v) => Math.abs(v - BIRDS) < 0.001);
+    expect(heard, birds ? 'birds steered up at midday' : 'no birds at midnight').toBe(birds);
+    expect(jardin.errors).toEqual([]);
+  });
+}

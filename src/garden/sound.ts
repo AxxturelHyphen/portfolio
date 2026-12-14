@@ -4,6 +4,7 @@ import type { SoundMap, Spot } from '../audio/space.ts';
 import type { RuntimeLoop } from '../core/loop.ts';
 import type { BedId, DebugParams, Machine, Tier } from '../types.ts';
 import { ACTIVATE_EVENT } from '../ui/proxies.ts';
+import { createPalette, paletteAt } from '../world/daytime.ts';
 import { pathDistance } from '../world/groundplan.ts';
 import type { BedScene3, GroundData, WorldLayout } from '../world/layout.ts';
 import { catLeash } from '../world/pet.leash.ts';
@@ -57,6 +58,8 @@ export interface SoundHost {
   /** The rail: the camera's x; it is heard from the path there. */
   cameraX(): number;
   proxies: HTMLElement;
+  /** The hour of the day (0..24). */
+  hour(): number;
 }
 
 /** The rail has no visitor: it listens from the path in front of the beds. */
@@ -96,7 +99,13 @@ export function startSound(h: SoundHost): void {
   const kerb = h.path.width / 2;
   let stepped = h.steps();
   let chirps = catLeash.chirps;
+  const palette = createPalette();
+  let hour = Number.NaN;
   h.loop.on('dom', () => {
+    if (h.hour() !== hour) {
+      hour = h.hour();
+      control.day(paletteAt(hour, palette).day);
+    }
     if (catLeash.chirps !== chirps) {
       chirps = catLeash.chirps;
       control.cat('chirp');

@@ -6,7 +6,7 @@
  * clips packed one after another with a short silence between them, so one fetch and one decode serve them all.
  */
 
-export type SoundId = 'crickets' | 'water' | 'nightingale' | 'owl' | 'winding' | 'musicbox';
+export type SoundId = 'crickets' | 'birds' | 'water' | 'nightingale' | 'owl' | 'winding' | 'musicbox';
 
 export interface SoundRecipe {
   /** The archive source id; also the shipped file's base name, which is how the licence check finds it. */
@@ -38,6 +38,15 @@ export const SOUNDS: Readonly<Record<SoundId, SoundRecipe>> = {
     loopFade: 4,
     band: [380, 12000],
     level: { mean: -26 },
+    kbps: 40,
+  },
+  birds: {
+    source: 'ia-aporee-55334-morning-birdsong-cranleigh',
+    raw: 'ia-aporee-55334-morning-birdsong-cranleigh.mp3',
+    cuts: [[40, 76]],
+    loopFade: 4,
+    band: [1200, 10000],
+    level: { mean: -30 },
     kbps: 40,
   },
   water: {

@@ -38,12 +38,14 @@ function rig(on = true) {
   const heard: Array<[number, number]> = [];
   const calls: string[] = [];
   const steps: Array<[boolean, number]> = [];
+  const days: number[] = [];
   let onTag = false;
   const engine: SoundEngine = {
     fade: (to, s) => void fades.push([to, s]),
     hear: (x, z) => void heard.push([x, z]),
     cat: (c) => void calls.push(c),
     step: (stone, n) => void steps.push([stone, n]),
+    day: (d) => void days.push(d),
   };
   const control = createSoundControl<FakeContext>({
     target,
@@ -61,7 +63,7 @@ function rig(on = true) {
     onTag = tag;
     target.dispatchEvent(new Event(type));
   };
-  return { control, doc, made, fades, heard, steps, gesture, calls };
+  return { control, doc, made, fades, heard, steps, days, gesture, calls };
 }
 
 const settle = (ms = 0): Promise<void> => new Promise((r) => setTimeout(r, ms));
@@ -185,4 +187,15 @@ test('footsteps: none before the engine is in or while muted, never queued; each
   r.control.setOn(false);
   r.control.step(true, 3);
   expect(r.steps).toEqual([[false, 2]]);
+});
+
+test('day: the light asked for before the engine is in reaches it once it is, and after', async () => {
+  const r = rig();
+  r.control.setGarden(true);
+  r.control.day(0.8);
+  r.gesture();
+  await settle();
+  expect(r.days).toEqual([0.8]);
+  r.control.day(0.3);
+  expect(r.days).toEqual([0.8, 0.3]);
 });

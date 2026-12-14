@@ -1110,5 +1110,29 @@
   "px": null,
   "background": "n/a (audio)",
   "bytes": 163671
+ },
+ {
+  "id": "ia-aporee-55334-morning-birdsong-cranleigh",
+  "title": "Morning birdsong, mid/side (Cranleigh, UK)",
+  "creator": "johnmagner",
+  "date": "2018-05-14",
+  "institution": "Internet Archive (radio aporee maps upload)",
+  "sourceUrl": "https://archive.org/details/aporee_55334_63232",
+  "license": "Public Domain Mark 1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+  "attribution": "Morning birdsong, mid/side (Cranleigh, UK), johnmagner, via Internet Archive, Public Domain Mark 1.0",
+  "file": "audio/ia-aporee-55334-morning-birdsong-cranleigh.mp3",
+  "need": "audio-day-birds",
+  "notes": "130 s early morning chorus, steady all through, no voices or engines in the kept span (spectrogram checked); the 1.2 kHz high-pass drops the low hum.",
+  "role": "ambience",
+  "audio": {
+   "durationSec": 129.6,
+   "sampleRate": 44100,
+   "channels": 2,
+   "codec": "mp3"
+  },
+  "px": null,
+  "background": "n/a (audio)",
+  "bytes": 2904034
  }
 ]
