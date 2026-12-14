@@ -125,12 +125,20 @@ test('cat: reloaded on its leash in any bed, it and its button are there at once
     const button = page.getByRole('button', { name: 'The cat' });
     await expect(button, `its button in ${bed}`).toHaveCount(1);
     await page.evaluate(() => {
+      delete (window as unknown as { __woke?: string }).__woke;
       document.querySelector('#proxies')?.addEventListener('jardin:activate', (e) => { (window as unknown as { __woke?: string }).__woke = (e as CustomEvent<string>).detail; });
     });
     if (isMobile) {
       await expect(button, `its button on screen in ${bed}`).toBeVisible();
+      // A bed's boss show takes the next tap only to skip itself (27-roam-boss): let it start, then skip it.
+      await expect.poll(() => jardin.withApi((api) => api.boss()), { timeout: 5000 }).not.toBe('wait');
+      if ((await jardin.withApi((api) => api.boss())) === 'play') {
+        await page.touchscreen.tap(195, 700);
+        await expect.poll(() => jardin.withApi((api) => api.boss()), { message: `the show in ${bed} is skipped` }).toBe('idle');
+      }
       await button.tap();
-      await expect.poll(() => jardin.withApi((api) => api.state().slot), { message: `the first tap focuses it in ${bed}` }).toBe('rosaleda/cat');
+      await expect(button, `the first tap focuses it in ${bed}`).toBeFocused();
+      expect(await page.evaluate(() => (window as unknown as { __woke?: string }).__woke), `and does not wake it in ${bed}`).toBeUndefined();
       await button.tap();
     } else {
       await button.focus();

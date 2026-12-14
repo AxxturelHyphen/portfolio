@@ -89,6 +89,8 @@ export function createProxies(el: HTMLElement, m: Machine): GardenProxies {
   let seek: ((slot: SlotId, offScreen: boolean) => boolean) | null = null;
   /** The next focus comes from a Tab press (not a click, a script or the panel handing focus back). */
   let tabbed = false;
+  /** A touch-tapped slot the machine would not focus (a pet out of its bed): the next tap on it wakes it. */
+  let tapped: SlotId | null = null;
 
   el.addEventListener('pointerdown', (e) => {
     lastPointer = e.pointerType;
@@ -187,14 +189,20 @@ export function createProxies(el: HTMLElement, m: Machine): GardenProxies {
       tabbed = false;
       if (lastPointer !== 'touch' && !walked) focusSlot(v.id);
     });
-    n.addEventListener('blur', () => blurSlot(v.id, n));
+    n.addEventListener('blur', () => {
+      if (tapped === v.id) tapped = null;
+      blurSlot(v.id, n);
+    });
     n.addEventListener('click', (e) => {
-      if (lastPointer === 'touch' && !isFocused(v.id)) {
+      if (lastPointer === 'touch' && !isFocused(v.id) && tapped !== v.id) {
         e.preventDefault();
         lastPointer = 'mouse';
         focusSlot(v.id);
+        // A leashed cat out of its own bed cannot take the machine's focus: its first tap is remembered here instead.
+        tapped = isFocused(v.id) ? null : v.id;
         return;
       }
+      tapped = null;
       lastPointer = 'mouse';
       if (v.kind === 'project' && v.project !== undefined) m.send({ type: 'OPEN', id: v.project.id });
       else if (v.kind === 'prop' || v.kind === 'pet') {
@@ -254,6 +262,7 @@ export function createProxies(el: HTMLElement, m: Machine): GardenProxies {
     },
 
     mountSlots(bed: BedId, slots: readonly SlotView[]): void {
+      tapped = null;
       nodes = slots.map(slotNode);
       movers = nodes.map(createMover);
       off = nodes.map(() => false);
