@@ -96,11 +96,15 @@ function sample(keys: readonly Key[], s: number): void {
 
 const endOf = (keys: readonly Key[]): number => keys[keys.length - 1]![0];
 
+/** Each slot's resting point: the view outlives its bed's builds, so a rebuilt pet must not take where the last one walked to as rest. */
+const RESTS = new WeakMap<[number, number, number], { x: number; y: number; z: number }>();
+
 export function createPet(ref: PetRef, range: PetRange, leash: Leash = catLeash): Pet {
   const { batch, at, quad } = ref;
   const { anchor } = range;
   const base = { x: quad.x, y: quad.y, z: quad.z, w: quad.w, h: quad.h, rot: quad.rot };
-  const slot0 = anchor === null ? null : { x: anchor[0], y: anchor[1], z: anchor[2] };
+  const slot0 = anchor === null ? null : RESTS.get(anchor) ?? { x: anchor[0], y: anchor[1], z: anchor[2] };
+  if (anchor !== null && slot0 !== null) RESTS.set(anchor, slot0);
   /** Where the card's middle sits from its pivot, in widths: turning over keeps the middle in place. */
   const mid = 0.5 - quad.px;
   /** The side its head faces at rest (+1 toward +x). */

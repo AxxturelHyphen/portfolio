@@ -137,6 +137,20 @@ test('a reload keeps it following; start over sends it back to sleep exactly as 
   expect(r.anchor).toEqual([4.9, 0.68, -0.45]);
 });
 
+test('its bed rebuilt while it follows, the new cat keeps its proxy point on it, not where the old one walked to', () => {
+  const r = rig(createLeash(store('1')));
+  const visitor = new Float32Array([12, 1]);
+  run(r, visitor, 0, 4);
+  const writes: Write[] = [];
+  const writer = { capacity: 1, count: 1, set: (_i: number, q: QuadParams) => void writes.push({ w: q.w, h: q.h, x: q.x, y: q.y, z: q.z, rot: q.rot }), commit: () => undefined };
+  const quad: QuadParams = { ...r.quad, x: 4.8, y: 0.47, z: -0.45, w: 0.6, h: 0.42, rot: 0 };
+  const again = createPet({ slot: 'rosaleda/cat', batch: { writer } as unknown as CutoutBatch, at: 0, quad }, { edge: [3, 9], anchor: r.anchor }, r.leash);
+  for (let t = 0; t <= 4; t += 1 / 60) again.update(clock(t), visitor, false);
+  const last = writes[writes.length - 1]!;
+  expect(r.anchor[0] - 4.9, 'the point is on the cat along x').toBeCloseTo(pivotX(last) - 4.8, 5);
+  expect(r.anchor[2] + 0.45, 'and along z').toBeCloseTo(last.z + 0.45, 5);
+});
+
 test('reduced motion follows without the hop or the bob; frozen time keeps it asleep', () => {
   const r = rig();
   const visitor = new Float32Array([8, 0.8]);
