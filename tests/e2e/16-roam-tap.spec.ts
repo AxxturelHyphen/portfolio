@@ -1,4 +1,5 @@
 import { expect, test } from '../helpers/jardin.ts';
+import { TERRAIN } from '../../src/core/terrain.ts';
 import { clearOfProps, enterRoam, groundUnder, openGround, projectOfSlot, roamAt } from '../helpers/roam.ts';
 
 // Free roam by touch (cook/ROAM_PLAN.md P4, mobile profiles): a tap on a flower focuses it, a second tap opens it, Esc
@@ -20,7 +21,11 @@ test('roam tap: tap a flower focuses, a second tap opens; a tap on the ground wa
   await jardin.settled();
 
   const from = await roamAt(jardin);
-  const [x, y] = await openGround(page, async (sx, sy) => clearOfProps(from, await groundUnder(page, jardin, sx, sy)));
+  // groundUnder reads the y 0 plane: a tap on the raised bank lands on its top, nearer, so the point is kept off the bank.
+  const [x, y] = await openGround(page, async (sx, sy) => {
+    const at = await groundUnder(page, jardin, sx, sy);
+    return at.z > TERRAIN.bankFront[0] && clearOfProps(from, at);
+  });
   const target = await groundUnder(page, jardin, x, y);
   await page.touchscreen.tap(x, y);
   await expect.poll(async () => {
