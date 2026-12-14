@@ -2,7 +2,7 @@ import { ConeGeometry, IcosahedronGeometry, Matrix4, Quaternion, Vector3 } from 
 import type { BufferGeometry } from 'three';
 import { terrainY } from '../core/terrain.ts';
 import { rng } from '../world/groundplan.ts';
-import { DOME, GROTTO, grottoRocks, type Rock } from '../world/grotto.ts';
+import { DOME, GROTTO, grottoRocks, PEBBLES, type Rock } from '../world/grotto.ts';
 import type { SolidBuilder } from './masonry.ts';
 import type { SolidPaint } from './solid.paint.ts';
 
@@ -17,68 +17,124 @@ import type { SolidPaint } from './solid.paint.ts';
  */
 
 /**
- * Damp stone in the night's violet blue, the floor a shade darker, a little moss only where the floor rises into the
- * dome's foot: the warm lantern pool lights the chamber, not the moon. The rock is the garden wall's stone laid large
- * (rock: times the tile's size) with the hand-made marks of solid.frag.glsl ROCK; the floor a calm sandstone, laid large.
+ * The garden wall's warm stone laid near its real size (rock: times the tile's size) with the hand-made marks of
+ * solid.frag.glsl ROCK, the floor a calm dark stone and moss where it rises into the foot or round the
+ * pebbles. Every facet's tint carries the chamber's one source, the daylight or moonlight through the mouth (`lit`), so
+ * the sky's hour sets its colour and strength but the room is brightest at the mouth and dark in its corners and creases.
+ * The floor is laid on the paper tile, so no course of stone runs across it as a band.
  */
-const ROCK: SolidPaint = { tile: 'tile/wall', tint: [0.46, 0.5, 0.78], rock: 1.7 };
-const FLOOR: SolidPaint = { tile: 'tile/coping', tint: [0.24, 0.29, 0.54], rock: 1.4 };
-const MOSS: SolidPaint = { tile: 'tile/moss', tint: [0.3, 0.34, 0.48], rock: 1.5 };
+const ROCK: SolidPaint = { tile: 'tile/wall', tint: [0.78, 0.72, 0.64], rock: 1.1 };
+const FLOOR: SolidPaint = { tile: 'tile/paper', tint: [0.5, 0.47, 0.42], rock: 1.3 };
+const MOSS: SolidPaint = { tile: 'tile/moss', tint: [0.36, 0.42, 0.33], rock: 1.2 };
 /** The floor turns to moss where it has risen this share of the way into the dome's foot. */
 const MOSS_FROM = 0.35;
-/** Facets per tier: the dome's azimuth and elevation steps, the floor's grid, the rocks' subdivision. */
-const DETAIL = { high: { az: 24, el: 8, floor: 26, rock: 1 }, low: { az: 14, el: 5, floor: 12, rock: 0 } } as const;
+/** Facets per tier: the dome's azimuth and elevation steps, the floor's grid, the rocks' subdivision, a moss patch's sides. */
+const DETAIL = { high: { az: 64, el: 18, floor: 44, rock: 1, patch: 28 }, low: { az: 30, el: 9, floor: 16, rock: 0, patch: 12 } } as const;
 /** The floor stands this far over the terrain so the closed ground under it never shows through. */
 const FLOOR_LIFT = 0.012;
-/** How far the dome's facets push out (never in, so the chamber only grows) and the hollow's depth (m). */
-const BULGE = 0.34;
-const HOLLOW = 0.035;
 /**
- * The shell's lowest ring (m): just under the floor's top, never deeper, since the closed ground draws no depth there and
- * a shell edge under it would show through the lawn below the wall.
+ * How far the shell's masses and its creases push out (m: never in, so the chamber only grows; the floor runs on under
+ * the widest), and the hollow's depth.
  */
+const MASS = 0.75;
+const CREASE = 0.22;
+const HOLLOW = 0.035;
+/** The shell's lowest ring (m): just under the floor's top, never deeper (the closed ground draws no depth there). */
 const SHELL_FOOT = 0.06;
-
+/** The light's way in: low in the mouth. Its reach (m), the share left in the far corners and on faces turned away. */
+const MOUTH = new Vector3(33.5, 1.5, -6.1);
+const REACH = 3.6;
+const CORNER = 0.16;
+const AWAY = 0.45;
+/** How much a crease (its push past the masses round it, 0 to 1) darkens. */
+const CREASE_DARK = 0.6;
+/** A pebble cluster's moss: its mean radius (m) and how far it lies over the floor (m). */
+const PEBBLE_MOSS = 0.55;
+const MOSS_LIFT = 0.015;
+/** The moss rim's half width in footOf's units (0 to 1 across the dome's foot): wider than a floor cell's step. */
+const RIM = 0.22;
 const n = new Vector3();
 const e = new Vector3();
+const c = new Vector3();
 
-/** One flat triangle p q r (counter-clockwise seen from the side it faces). */
-function facet(out: SolidBuilder, p: Vector3, q: Vector3, r: Vector3): void {
-  n.subVectors(q, p).cross(e.subVectors(r, p)).normalize();
+/** `base` under the mouth's light at the facet's centre c with normal n, darkened by its crease (0 to 1). */
+function lit(base: SolidPaint, crease: number): SolidPaint {
+  e.subVectors(MOUTH, c);
+  const d = e.length();
+  const facing = AWAY + (1 - AWAY) * Math.max(0, n.dot(e) / d);
+  const k = (CORNER + (1 - CORNER) / (1 + (d / REACH) ** 2)) * facing * (1 - CREASE_DARK * crease);
+  const t = base.tint;
+  return { ...base, tint: [t[0] * k, t[1] * k, t[2] * k] };
+}
+
+/** One flat triangle p q r (counter-clockwise seen from the side it faces), painted under the mouth's light. */
+function facet(out: SolidBuilder, p: Vector3, q: Vector3, r: Vector3, base: SolidPaint, crease = 0): void {
+  n.subVectors(q, p).cross(e.subVectors(r, p));
+  // A face folded flat against the wall line (z clamped to DOME.front) has no side to show.
+  if (n.lengthSq() < 1e-12) return;
+  n.normalize();
+  c.copy(p).add(q).add(r).divideScalar(3);
+  out.paint(lit(base, crease));
   const i = out.vertex(p.x, p.y, p.z, n.x, n.y, n.z);
   out.vertex(q.x, q.y, q.z, n.x, n.y, n.z);
   out.vertex(r.x, r.y, r.z, n.x, n.y, n.z);
   out.triangle(i, i + 1, i + 2);
 }
 
-/** The dome's grid point at azimuth step i and elevation step j, pushed out by its own bulge, squashed onto `front`. */
-function domePoint(i: number, j: number, az: number, el: number, bulge: Float32Array, out: Vector3): Vector3 {
-  const phi = (i / az) * Math.PI * 2;
+/** A smooth seeded noise over the dome's grid, `cells` across its azimuth (wrapping) and `rows` up it, 0 to 1. */
+function noise(seed: number, cells: number, rows: number): (u: number, v: number) => number {
+  const rand = rng(seed);
+  const g = new Float32Array(cells * (rows + 1)).map(() => rand());
+  const s = (t: number): number => t * t * (3 - 2 * t);
+  return (u, v) => {
+    const x = u * cells;
+    const y = v * rows;
+    const i = Math.floor(x);
+    const j = Math.min(Math.floor(y), rows - 1);
+    const fx = s(x - i);
+    const fy = s(y - j);
+    const at = (a: number, b: number): number => g[((i + a) % cells) * (rows + 1) + j + b]!;
+    return (at(0, 0) * (1 - fx) + at(1, 0) * fx) * (1 - fy) + (at(0, 1) * (1 - fx) + at(1, 1) * fx) * fy;
+  };
+}
+
+/** The dome's point at azimuth u and elevation v (0 to 1), pushed out by `push` (m), squashed onto `front`. */
+function domePoint(u: number, v: number, push: number, out: Vector3): Vector3 {
+  const phi = u * Math.PI * 2;
   const lo = Math.asin((SHELL_FOOT - DOME.y) / DOME.ry);
-  const theta = lo + (j / el) * (Math.PI / 2 - lo);
-  const k = 1 + (j === el ? 0 : bulge[(i % az) * (el + 1) + j]!);
-  out.set(DOME.x + DOME.rx * k * Math.cos(theta) * Math.sin(phi), DOME.y + DOME.ry * Math.sin(theta) * (j === el ? 1 : k), DOME.z + DOME.rz * k * Math.cos(theta) * Math.cos(phi));
+  const theta = lo + v * (Math.PI / 2 - lo);
+  const k = 1 + push / DOME.rx;
+  out.set(DOME.x + DOME.rx * k * Math.cos(theta) * Math.sin(phi), DOME.y + DOME.ry * Math.sin(theta) * k, DOME.z + DOME.rz * k * Math.cos(theta) * Math.cos(phi));
   out.z = Math.min(out.z, DOME.front);
   return out;
 }
 
-/** The dome's inner shell: faces toward its centre, those wholly on the front plane (inside the wall) left out. */
+/**
+ * The dome's inner shell as overlapping masses: a coarse noise pushes whole bulks of rock out, a finer one opens creases
+ * between them (painted dark), both fading to nothing at the crown so it closes. Faces toward its centre; those wholly
+ * on the front plane (inside the wall) left out.
+ */
 function dome(out: SolidBuilder, az: number, el: number): void {
-  const rand = rng(23);
-  const bulge = new Float32Array(az * (el + 1)).map(() => rand() * BULGE / DOME.rx);
-  const p = new Vector3();
-  const q = new Vector3();
-  const r = new Vector3();
-  const s = new Vector3();
+  const mass = noise(23, 9, 4);
+  const crease = noise(29, 23, 7);
+  const pts = Array.from({ length: (az + 1) * (el + 1) }, (_, k) => {
+    const u = Math.floor(k / (el + 1)) / az;
+    const v = (k % (el + 1)) / el;
+    const fade = 1 - v * v;
+    const cr = crease(u, v) ** 2;
+    return { at: domePoint(u, v, (mass(u, v) * MASS + cr * CREASE) * fade, new Vector3()), cr: cr * fade };
+  });
+  const pt = (i: number, j: number): (typeof pts)[number] => pts[i * (el + 1) + j]!;
+  const buried = (v: Vector3): boolean => v.z >= DOME.front;
   for (let i = 0; i < az; i++) {
     for (let j = 0; j < el; j++) {
-      domePoint(i, j, az, el, bulge, p);
-      domePoint(i + 1, j, az, el, bulge, q);
-      domePoint(i + 1, j + 1, az, el, bulge, r);
-      domePoint(i, j + 1, az, el, bulge, s);
-      const buried = (v: Vector3): boolean => v.z >= DOME.front;
-      if (!(buried(p) && buried(r) && buried(s))) facet(out, p, s, r);
-      if (!(buried(p) && buried(q) && buried(r))) facet(out, p, r, q);
+      const p = pt(i, j);
+      const q = pt(i + 1, j);
+      const r = pt(i + 1, j + 1);
+      const s = pt(i, j + 1);
+      const cr = (p.cr + q.cr + r.cr + s.cr) / 4;
+      if (!(buried(p.at) && buried(r.at) && buried(s.at))) facet(out, p.at, s.at, r.at, ROCK, cr);
+      if (!(buried(p.at) && buried(q.at) && buried(r.at))) facet(out, p.at, r.at, q.at, ROCK, cr);
     }
   }
 }
@@ -121,9 +177,10 @@ function floor(out: SolidBuilder, cells: number): void {
       at(i + 1, j, q);
       at(i + 1, j + 1, r);
       at(i, j + 1, s);
-      out.paint(footOf((p.x + r.x) / 2, (p.z + r.z) / 2) >= MOSS_FROM ? MOSS : FLOOR);
-      facet(out, p, s, r);
-      facet(out, p, r, q);
+      // One paint per cell, so the moss never steps between a cell's two triangles.
+      const paint = footOf((p.x + r.x) / 2, (p.z + r.z) / 2) >= MOSS_FROM ? MOSS : FLOOR;
+      facet(out, p, s, r, paint);
+      facet(out, p, r, q, paint);
     }
   }
 }
@@ -152,6 +209,56 @@ function rockShape(rock: Rock, detail: number, seed: number): BufferGeometry {
   return flat;
 }
 
+/**
+ * The moss's edge at the dome's foot as a strip laid just over the floor, its inner rim ragged by a smooth noise, so the
+ * floor cells' stepped edge (they turn to moss at MOSS_FROM) lies hidden under it.
+ */
+function mossRim(out: SolidBuilder, sides: number): void {
+  const ragged = noise(37, 11, 1);
+  const ring = (f: number, u: number, v: Vector3): Vector3 => {
+    const k = 0.8 + 0.25 * f;
+    const phi = u * Math.PI * 2;
+    const x = DOME.x + DOME.rx * k * Math.sin(phi);
+    const z = Math.min(DOME.z + DOME.rz * k * Math.cos(phi), DOME.front);
+    return v.set(x, floorY(x, z, 1) + MOSS_LIFT, z);
+  };
+  const rows = [0, 1, 2].map(() => Array.from({ length: sides + 1 }, () => new Vector3()));
+  for (let i = 0; i <= sides; i++) {
+    const u = i / sides;
+    // The inner rim wanders from the floor's own moss line well out onto the open floor; the outer one covers its steps.
+    ring(MOSS_FROM - RIM * (0.6 + 1.4 * ragged(u % 1, 0)), u, rows[0]![i]!);
+    ring(MOSS_FROM, u, rows[1]![i]!);
+    ring(MOSS_FROM + RIM, u, rows[2]![i]!);
+  }
+  for (let j = 0; j < 2; j++) {
+    for (let i = 0; i < sides; i++) {
+      const [p, q, r, t] = [rows[j]![i]!, rows[j]![i + 1]!, rows[j + 1]![i + 1]!, rows[j + 1]![i]!];
+      facet(out, p, t, r, MOSS);
+      facet(out, p, r, q, MOSS);
+    }
+  }
+}
+
+/** A lobed round of moss under each cluster of pebbles, laid just over the floor (after it, so it wins in the same draw). */
+function mossPatches(out: SolidBuilder, sides: number): void {
+  const rand = rng(41);
+  const mid = new Vector3();
+  const ring = Array.from({ length: sides }, () => new Vector3());
+  for (const [px, pz] of PEBBLES) {
+    mid.set(px, floorY(px, pz, 1) + MOSS_LIFT, pz);
+    const [p3, p5] = [rand() * 6.3, rand() * 6.3];
+    ring.forEach((v, k) => {
+      const a = (k / sides) * Math.PI * 2;
+      // Smooth lobes, not a random radius per corner, so the edge stays round even close to the camera.
+      const reach = PEBBLE_MOSS * (1 + 0.2 * Math.sin(3 * a + p3) + 0.1 * Math.sin(5 * a + p5));
+      const x = px + Math.cos(a) * reach;
+      const z = pz + Math.sin(a) * reach;
+      v.set(x, floorY(x, z, 1) + MOSS_LIFT, z);
+    });
+    for (let k = 0; k < sides; k++) facet(out, mid, ring[(k + 1) % sides]!, ring[k]!, MOSS);
+  }
+}
+
 function rocks(out: SolidBuilder, low: boolean, detail: number): void {
   const m = new Matrix4();
   const turn = new Quaternion();
@@ -164,7 +271,10 @@ function rocks(out: SolidBuilder, low: boolean, detail: number): void {
     at.set(rock.x, rock.y, rock.z);
     if (rock.kind === 'boulder') size.set(rock.sx, rock.sy, rock.sz);
     else size.set(rock.sx, rock.sy, rock.sx);
-    out.merge(shape, m.compose(at, turn, size));
+    // A rock takes the mouth's light as a face half turned to it.
+    c.copy(at);
+    n.set(0, 0, 0);
+    out.paint(lit(ROCK, 0)).merge(shape, m.compose(at, turn, size));
     shape.dispose();
   });
 }
@@ -172,7 +282,9 @@ function rocks(out: SolidBuilder, low: boolean, detail: number): void {
 /** The grotto's solids into two builders: the shell and floor into `back`, the rocks into `front`. Free roam only, after the terrain is set. */
 export function grottoSolids(low: boolean, back: SolidBuilder, front: SolidBuilder): void {
   const d = low ? DETAIL.low : DETAIL.high;
-  dome(back.paint(ROCK), d.az, d.el);
+  dome(back, d.az, d.el);
   floor(back, d.floor);
-  rocks(front.paint(ROCK), low, d.rock);
+  mossRim(back, d.az);
+  mossPatches(back, d.patch);
+  rocks(front, low, d.rock);
 }

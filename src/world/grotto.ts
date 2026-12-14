@@ -17,8 +17,8 @@ export const GROTTO = {
   /** The wall line and its thickness (world/enclosure.ts THICK): the jambs and the lintel straddle it. */
   wallZ: -6,
   thick: 0.45,
-  /** The rock floor's rectangle: from the wall's face north past the dome. */
-  floor: { x0: 29.4, x1: 37.6, z0: -13.6, z1: -6 },
+  /** The rock floor's rectangle: from the wall's face north past the dome's widest masses (gl/grotto.ts MASS). */
+  floor: { x0: 28.4, x1: 38.6, z0: -14.6, z1: -6 },
   /** Where an assisted walk or a deep link sets the visitor down in the grotto. */
   stand: [32.6, -9.9],
   /** The puddle in its hollow of the floor (the bed's flat pool card lies in it): centre and radius. */
@@ -91,14 +91,23 @@ function mouthRocks(out: Rock[]): void {
   out.push({ kind: 'boulder', x: x1 + 0.05, y: 3.05, z, sx: 0.36, sy: 0.32, sz: 0.4, yaw: 2.6 });
 }
 
-/** Boulders at the dome's foot round the chamber, kept off the walk rectangle, and pebbles round the puddle. */
-function floorRocks(out: Rock[], count: number, seed: number): void {
+/** Pebble clusters on the floor (x, z, pebbles), each on a patch of moss (gl/grotto.ts), clear of the game's lane. */
+export const PEBBLES: readonly (readonly [number, number, number])[] = [[31.05, -7.55, 9], [35.95, -11.25, 8], [30.95, -10.45, 7], [36.25, -7.95, 5]];
+
+/** A boulder or two and a spill of pebbles in each cluster (the low tier half the pebbles), and pebbles round the puddle. */
+function floorRocks(out: Rock[], low: boolean, seed: number): void {
   const rand = rng(seed);
-  for (let i = 0; i < count; i++) {
-    const a = Math.PI * (0.1 + (0.8 * (i + rand() * 0.6)) / count) + Math.PI;
-    const s = 0.18 + rand() * 0.26;
-    const k = 0.97 - s / DOME.rx / 2;
-    out.push({ kind: 'boulder', x: DOME.x + Math.cos(a) * DOME.rx * k, y: s * 0.35, z: DOME.z + Math.sin(a) * DOME.rz * k, sx: s, sy: s * 0.8, sz: s * 0.9, yaw: rand() * 6 });
+  const stone = (x: number, z: number, s: number): void => {
+    out.push({ kind: 'boulder', x, y: s * 0.3, z, sx: s, sy: s * 0.75, sz: s * 0.9, yaw: rand() * 6 });
+  };
+  for (const [x, z, count] of PEBBLES) {
+    stone(x, z, 0.2 + rand() * 0.14);
+    stone(x + 0.3 - rand() * 0.6, z + 0.25 - rand() * 0.5, 0.1 + rand() * 0.08);
+    for (let i = 0; i < (low ? count >> 1 : count); i++) {
+      const a = rand() * Math.PI * 2;
+      const d = 0.22 + rand() * 0.3;
+      stone(x + Math.cos(a) * d, z + Math.sin(a) * d, 0.035 + rand() * 0.05);
+    }
   }
   const p = GROTTO.puddle;
   for (let i = 0; i < 7; i++) {
@@ -119,20 +128,32 @@ function archRocks(out: Rock[]): void {
   out.push({ kind: 'boulder', x: a.x, y: 0.5, z: a.z, sx: half + POST_R * 2, sy: 0.1, sz: 0.13, yaw: yaw - Math.PI / 2 });
 }
 
-/** Stalactite roots (x, z) and lengths: under the low back of the dome and its sides, clear of the visitor's head. */
-const STALACTITES: readonly (readonly [number, number, number])[] = [
-  [33.5, -10.6, 0.5], [32.1, -11.3, 0.42], [35, -11.2, 0.46], [33, -12.4, 0.36], [34.3, -12.6, 0.32],
-  [33.6, -8.8, 0.45], [30.9, -9, 0.34], [36.1, -9.2, 0.38], [31.6, -10.4, 0.3], [35.5, -10.3, 0.32],
+/**
+ * Stalactites: root (x, z), the length that shows under the dome and the radius there, from a few long ones cutting in
+ * from the top of the frame to slivers, clear of the visitor's head over the chamber. The low tier keeps the first half.
+ */
+const STALACTITES: readonly (readonly [number, number, number, number])[] = [
+  [32, -7.4, 1.2, 0.2], [35.1, -7.6, 1.1, 0.18], [34.6, -8, 0.75, 0.13], [31.2, -11, 0.55, 0.12], [33, -10.6, 0.55, 0.1],
+  [36, -10.8, 0.4, 0.1], [34.9, -12.2, 0.45, 0.1], [32.4, -8, 0.5, 0.09], [34.2, -10.9, 0.35, 0.07], [30.8, -8.4, 0.4, 0.08],
+  [33.6, -12.3, 0.3, 0.07], [32.6, -12, 0.22, 0.05], [36.3, -8.6, 0.3, 0.06], [33.9, -9.6, 0.2, 0.05],
 ];
+/**
+ * Each stalactite runs on this far up behind the shell, so its root never floats under a mass pushed out over it, but
+ * never past `ROOF` (m), under the wall's coping, where the garden would see it over the wall.
+ */
+const ROOTED = 0.8;
+const ROOF = 3.0;
 
-/** Every rock of the grotto; the low tier keeps fewer boulders at the foot and fewer stalactites. */
+/** Every rock of the grotto; the low tier keeps fewer pebbles and stalactites. */
 export function grottoRocks(low: boolean): Rock[] {
   const out: Rock[] = [];
   mouthRocks(out);
-  floorRocks(out, low ? 6 : 11, 7);
+  floorRocks(out, low, 7);
   const rand = rng(11);
-  for (const [x, z, len] of STALACTITES.slice(0, low ? 5 : STALACTITES.length)) {
-    out.push({ kind: 'stalactite', x, y: ceilingY(x, z) + 0.06, z, sx: 0.07 + rand() * 0.05, sy: len, sz: 0, yaw: rand() * 6 });
+  for (const [x, z, len, r] of STALACTITES.slice(0, low ? 7 : STALACTITES.length)) {
+    const y = ceilingY(x, z);
+    const top = Math.min(y + ROOTED, ROOF);
+    out.push({ kind: 'stalactite', x, y: top, z, sx: (r * (top - y + len)) / len, sy: top - y + len, sz: 0, yaw: rand() * 6 });
   }
   archRocks(out);
   return out;

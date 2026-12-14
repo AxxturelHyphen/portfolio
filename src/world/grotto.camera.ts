@@ -27,6 +27,11 @@ export const GROTTO_EYE = {
   lean: 0.3, maxYawDeg: 65, edgeDeg: 88,
   /** Vertical lens (degrees) for landscape and portrait at zoom 1, and the range the zoom may take it over. */
   fov: { landscape: 66, portrait: 76 }, minFov: 44, maxFov: 80,
+  /**
+   * On a phone the view turns toward the chamber's middle (the Coupé) as far as keeps the visitor `margin` degrees
+   * inside the frame's edge, so the car shows whole and nothing stands cut at the edges.
+   */
+  middle: { x: 33.5, z: -11.75 }, marginDeg: 7,
   /** The look point follows the visitor on a critically damped spring (s). */
   tauS: 0.15,
 } as const;
@@ -72,7 +77,11 @@ export function createGrottoCamera(): GrottoCamera {
       pose.x = ex;
       pose.y = e.y;
       pose.z = e.z;
-      pose.yaw = clamp(Math.atan2(dx, dz) + yaw * e.lean, -max, max);
+      const lean = yaw * e.lean;
+      const on = Math.atan2(dx, dz);
+      const slack = Math.max(0, halfWide - e.marginDeg * DEG);
+      const aim = portrait ? clamp(Math.atan2(e.middle.x - ex, e.z - e.middle.z) + lean, on - slack, on + slack) : on + lean;
+      pose.yaw = clamp(aim, -max, max);
       const look = e.mid + ((portrait ? e.lookY.portrait : e.lookY.landscape) - e.mid) * k;
       pose.pitch = -Math.atan2(e.y - look, Math.hypot(dx, dz));
     },
