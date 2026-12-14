@@ -23,5 +23,21 @@
  {
   "file": "archive/raw/own/drawing-pastel-kittens.jpg",
   "note": "Pastel drawing of kittens, the owner's own work"
+ },
+ {
+  "file": "public/media/garagic/01-baraja.avif",
+  "note": "Garagic, the garage as a deck of cards: a frame of the owner's own walkthrough video of his app"
+ },
+ {
+  "file": "public/media/garagic/02-ritual.avif",
+  "note": "Garagic, logging a maintenance ritual: a frame of the owner's own walkthrough video of his app"
+ },
+ {
+  "file": "public/media/garagic/03-oraculo.avif",
+  "note": "Garagic, the Oracle history: a frame of the owner's own walkthrough video of his app"
+ },
+ {
+  "file": "public/portrait/guija.avif",
+  "note": "Portrait of the owner: his own photograph"
  }
 ]

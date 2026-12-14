@@ -10230,28 +10230,6 @@
    "edits": []
   },
   {
-   "id": "ia-aporee-55334-morning-birdsong-cranleigh",
-   "title": "Morning birdsong, mid/side (Cranleigh, UK)",
-   "creator": "johnmagner",
-   "date": "2018-05-14",
-   "institution": "Internet Archive (radio aporee maps upload)",
-   "sourceUrl": "https://archive.org/details/aporee_55334_63232",
-   "license": "PD",
-   "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
-   "attribution": "Morning birdsong, mid/side (Cranleigh, UK), johnmagner, via Internet Archive, Public Domain Mark 1.0",
-   "file": "archive/raw/textures/audio/ia-aporee-55334-morning-birdsong-cranleigh.mp3",
-   "need": "audio-day-birds",
-   "category": "textures",
-   "sha256": "a54ae5441ef22cf78aefe03593f89ae4a27f311c706b6285674dc8a7f254de20",
-   "usedIn": [
-    "sound:birds"
-   ],
-   "shipped": [
-    "public/audio/ia-aporee-55334-morning-birdsong-cranleigh.webm"
-   ],
-   "edits": []
-  },
-  {
    "id": "wc-musicbox-wound-clock-brahms-wiegenlied",
    "title": "Lullaby wound up clock \"Guten Abend, gute Nacht\" (Brahms, op. 49 no. 4)",
    "creator": "stephan (PDSounds.org)",
@@ -10394,6 +10372,28 @@
    ],
    "shipped": [
     "public/audio/wc-winding-a-music-box.webm"
+   ],
+   "edits": []
+  },
+  {
+   "id": "ia-aporee-55334-morning-birdsong-cranleigh",
+   "title": "Morning birdsong, mid/side (Cranleigh, UK)",
+   "creator": "johnmagner",
+   "date": "2018-05-14",
+   "institution": "Internet Archive (radio aporee maps upload)",
+   "sourceUrl": "https://archive.org/details/aporee_55334_63232",
+   "license": "PD",
+   "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+   "attribution": "Morning birdsong, mid/side (Cranleigh, UK), johnmagner, via Internet Archive, Public Domain Mark 1.0",
+   "file": "archive/raw/textures/audio/ia-aporee-55334-morning-birdsong-cranleigh.mp3",
+   "need": "audio-day-birds",
+   "category": "textures",
+   "sha256": "a54ae5441ef22cf78aefe03593f89ae4a27f311c706b6285674dc8a7f254de20",
+   "usedIn": [
+    "sound:birds"
+   ],
+   "shipped": [
+    "public/audio/ia-aporee-55334-morning-birdsong-cranleigh.webm"
    ],
    "edits": []
   },
@@ -11911,6 +11911,22 @@
   {
    "file": "archive/raw/own/drawing-pastel-kittens.jpg",
    "note": "Pastel drawing of kittens, the owner's own work"
+  },
+  {
+   "file": "public/media/garagic/01-baraja.avif",
+   "note": "Garagic, the garage as a deck of cards: a frame of the owner's own walkthrough video of his app"
+  },
+  {
+   "file": "public/media/garagic/02-ritual.avif",
+   "note": "Garagic, logging a maintenance ritual: a frame of the owner's own walkthrough video of his app"
+  },
+  {
+   "file": "public/media/garagic/03-oraculo.avif",
+   "note": "Garagic, the Oracle history: a frame of the owner's own walkthrough video of his app"
+  },
+  {
+   "file": "public/portrait/guija.avif",
+   "note": "Portrait of the owner: his own photograph"
   }
  ]
 }
